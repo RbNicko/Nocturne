@@ -32,7 +32,7 @@ class SettingsStore(context: Context) {
     fun isOnlineLyricsEnabled(): Boolean =
         prefs.getBoolean(KEY_ONLINE_LYRICS, true)
 
-    fun setOnlineLyricsEnabled(enabled: Boolean) {
+    fun updateOnlineLyricsEnabled(enabled: Boolean) {
         prefs.edit()
             .putBoolean(KEY_ONLINE_LYRICS, enabled)
             .apply()

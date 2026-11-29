@@ -609,7 +609,7 @@ class NocturneViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun updateOnlineLyricsEnabled(enabled: Boolean) {
-        settingsStore.setOnlineLyricsEnabled(enabled)
+        settingsStore.updateOnlineLyricsEnabled(enabled)
         onlineLyricsEnabled = enabled
 
         // La próxima vez que se abra la letra se vuelve a buscar.

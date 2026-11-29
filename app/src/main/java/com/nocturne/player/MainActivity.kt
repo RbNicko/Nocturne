@@ -235,7 +235,7 @@ fun NocturneApp(vm: NocturneViewModel) {
                             isLoading = vm.isLoading,
                             hasPermission = vm.hasPermission,
                             searchText = vm.searchText,
-                            onSearchTextChange = { vm.updateOnlineLyricsEnabled(it) },
+                            onSearchTextChange = { vm.updateSearchText(it) },
                             selectedLibrarySection = vm.selectedLibrarySection,
                             onLibrarySectionChange = {
                                 vm.selectLibrarySection(it)
@@ -272,7 +272,7 @@ fun NocturneApp(vm: NocturneViewModel) {
                                 },
                                 onlineLyricsEnabled = vm.onlineLyricsEnabled,
                                 onOnlineLyricsChange = {
-                                    vm.setOnlineLyricsEnabled(it)
+                                    vm.updateOnlineLyricsEnabled(it)
                                 },
                                 modifier = Modifier.padding(padding)
                             )
