@@ -50,6 +50,12 @@ object ArtworkLoader {
     fun peek(uri: Uri, sizePx: Int): Bitmap? =
         bitmapCache.get(cacheKey(uri, sizePx))
 
+    private fun fullKey(uri: Uri, maxPx: Int) = "$uri@full$maxPx"
+
+    /** Igual que [peek], pero para la versión de máxima calidad. */
+    fun peekFull(uri: Uri, maxPx: Int): Bitmap? =
+        bitmapCache.get(fullKey(uri, maxPx))
+
     /** Carga la portada de una canción (en un hilo secundario). */
     suspend fun load(
         context: Context,
@@ -88,6 +94,101 @@ object ArtworkLoader {
         }
     }
 
+    /**
+     * Carga la portada en alta calidad, para mostrarla a pantalla completa.
+     *
+     * Se prefiere la imagen incrustada en el archivo de audio (la original).
+     * La miniatura que entrega el sistema suele venir reducida y se ve
+     * pixelada al ampliarla.
+     */
+    suspend fun loadFull(
+        context: Context,
+        uri: Uri,
+        maxPx: Int
+    ): Bitmap? = withContext(loaderDispatcher) {
+
+        val key = fullKey(uri, maxPx)
+
+        bitmapCache.get(key)?.let { return@withContext it }
+
+        if (key in missing) return@withContext null
+
+        val original = loadFromEmbeddedPicture(context, uri, maxPx)
+            ?: loadFromThumbnail(context, uri, maxPx)
+
+        if (original == null) {
+            missing.add(key)
+            return@withContext null
+        }
+
+        // Si la imagen original es mucho más grande de lo necesario,
+        // se reduce un poco para no gastar memoria de más.
+        val result = if (original.width > maxPx * 5 / 4) {
+            val height = (original.height.toLong() * maxPx / original.width)
+                .toInt()
+                .coerceAtLeast(1)
+
+            Bitmap.createScaledBitmap(original, maxPx, height, true)
+        } else {
+            original
+        }
+
+        bitmapCache.put(key, result)
+        result
+    }
+
+    // Palette necesita un bitmap normal, no "hardware".
+    private fun toSoftware(bitmap: Bitmap): Bitmap =
+        if (bitmap.config == Bitmap.Config.HARDWARE) {
+            bitmap.copy(Bitmap.Config.ARGB_8888, false) ?: bitmap
+        } else {
+            bitmap
+        }
+
+    // Colores característicos por canción (lista vacía = sin portada).
+    private val paletteCache = ConcurrentHashMap<String, List<Int>>()
+
+    /**
+     * Varios colores de la portada, de los más vivos a los más oscuros.
+     * Sirven para el humo animado de la pantalla de reproducción.
+     */
+    suspend fun paletteColors(
+        context: Context,
+        uri: Uri
+    ): List<Color> = withContext(Dispatchers.Default) {
+
+        val key = uri.toString()
+
+        paletteCache[key]?.let { cached ->
+            return@withContext cached.map { Color(it) }
+        }
+
+        val bitmap = load(context, uri, 128)
+
+        val colors = if (bitmap == null) {
+            emptyList()
+        } else {
+            val palette = Palette.from(toSoftware(bitmap))
+                .maximumColorCount(24)
+                .generate()
+
+            listOfNotNull(
+                palette.vibrantSwatch,
+                palette.lightVibrantSwatch,
+                palette.mutedSwatch,
+                palette.dominantSwatch,
+                palette.darkVibrantSwatch,
+                palette.darkMutedSwatch
+            )
+                .map { it.rgb }
+                .distinct()
+        }
+
+        paletteCache[key] = colors
+
+        colors.map { Color(it) }
+    }
+
     /** Color principal de la portada, o null si no tiene portada. */
     suspend fun dominantColor(
         context: Context,
@@ -107,17 +208,10 @@ object ArtworkLoader {
         val bitmap = load(context, uri, 128)
 
         val rgb = bitmap?.let { original ->
-            // Palette necesita un bitmap normal, no "hardware".
-            val software =
-                if (original.config == Bitmap.Config.HARDWARE) {
-                    original.copy(Bitmap.Config.ARGB_8888, false) ?: original
-                } else {
-                    original
-                }
-
-            val palette = Palette.from(software)
+            val palette = Palette.from(toSoftware(original))
                 .maximumColorCount(16)
                 .generate()
+
             palette.vibrantSwatch?.rgb ?: palette.dominantSwatch?.rgb
         }
 

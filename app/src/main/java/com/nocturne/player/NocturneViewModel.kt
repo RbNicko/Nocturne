@@ -20,9 +20,12 @@ import com.nocturne.player.data.ArtworkLoader
 import com.nocturne.player.data.AudioTrack
 import com.nocturne.player.data.FavoriteEntity
 import com.nocturne.player.data.LibraryOrganizer
+import com.nocturne.player.data.LyricsRepository
+import com.nocturne.player.data.LyricsUiState
 import com.nocturne.player.data.RankedTrack
 import com.nocturne.player.data.SettingsStore
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
@@ -156,6 +159,20 @@ class NocturneViewModel(application: Application) : AndroidViewModel(application
 
     // Estado de reproducción que observa la interfaz.
     val playbackState: StateFlow<PlaybackUiState> = playbackController.state
+
+    // Cola de reproducción (canción actual y las siguientes).
+    val queue: StateFlow<List<QueueItem>> = playbackController.queue
+
+    // Letra de la canción que suena.
+    var lyricsState by mutableStateOf<LyricsUiState>(LyricsUiState.Idle)
+        private set
+
+    // Si se permite buscar letras en internet.
+    var onlineLyricsEnabled by mutableStateOf(settingsStore.isOnlineLyricsEnabled())
+        private set
+
+    private var lyricsJob: Job? = null
+    private var lyricsForId: String? = null
 
     // Posición actual (ms). Se actualiza varias veces por segundo mientras
     // suena, y se lee solo al dibujar para no recomponer pantallas enteras.
@@ -549,6 +566,56 @@ class NocturneViewModel(application: Application) : AndroidViewModel(application
         playbackController.togglePlayPause()
     }
 
+    fun playQueueItem(index: Int) {
+        playbackController.playQueueItem(index)
+    }
+
+    fun removeQueueItem(index: Int) {
+        playbackController.removeQueueItem(index)
+    }
+
+    // Busca la letra de la canción actual (si todavía no se ha buscado).
+    fun loadLyrics() {
+        val mediaId = playbackState.value.mediaId ?: return
+
+        if (lyricsForId == mediaId) return
+
+        val track = tracks.firstOrNull { it.id.toString() == mediaId } ?: return
+
+        lyricsForId = mediaId
+        lyricsJob?.cancel()
+        lyricsState = LyricsUiState.Loading
+
+        lyricsJob = viewModelScope.launch {
+            val allowOnline = onlineLyricsEnabled
+
+            val result = LyricsRepository.load(
+                getApplication<Application>(),
+                track,
+                allowOnline
+            )
+
+            lyricsState = if (result != null) {
+                LyricsUiState.Found(result)
+            } else {
+                LyricsUiState.NotFound(onlineDisabled = !allowOnline)
+            }
+        }
+    }
+
+    fun retryLyrics() {
+        lyricsForId = null
+        loadLyrics()
+    }
+
+    fun updateOnlineLyricsEnabled(enabled: Boolean) {
+        settingsStore.setOnlineLyricsEnabled(enabled)
+        onlineLyricsEnabled = enabled
+
+        // La próxima vez que se abra la letra se vuelve a buscar.
+        lyricsForId = null
+    }
+
     fun openPlayer() {
         if (playbackState.value.hasMedia) {
             showPlayer = true
@@ -565,6 +632,10 @@ class NocturneViewModel(application: Application) : AndroidViewModel(application
 
     fun previousTrack() {
         playbackController.previous()
+    }
+
+    fun previousItem() {
+        playbackController.previousItem()
     }
 
     fun seekTo(positionMs: Long) {

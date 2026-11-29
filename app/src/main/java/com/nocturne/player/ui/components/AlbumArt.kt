@@ -20,6 +20,67 @@ import com.nocturne.player.ui.theme.Accent
 import kotlinx.coroutines.delay
 
 /**
+ * Devuelve la portada de una canción como imagen, o null mientras carga
+ * (o si la canción no tiene). Si ya está en memoria se devuelve al instante.
+ */
+@Composable
+fun rememberArtworkImage(
+    artworkUri: Uri?,
+    sizePx: Int,
+    // true = imagen original en alta calidad (para pantalla completa).
+    fullQuality: Boolean = false
+): ImageBitmap? {
+    val context = LocalContext.current
+
+    // Si la portada ya está en memoria se usa al instante, sin parpadeo.
+    val cached = remember(artworkUri, sizePx, fullQuality) {
+        artworkUri
+            ?.let {
+                if (fullQuality) {
+                    ArtworkLoader.peekFull(it, sizePx)
+                } else {
+                    ArtworkLoader.peek(it, sizePx)
+                }
+            }
+            ?.asImageBitmap()
+    }
+
+    val bitmap by produceState<ImageBitmap?>(
+        initialValue = cached,
+        artworkUri,
+        sizePx,
+        fullQuality
+    ) {
+        // Al cambiar de canción se descarta la portada anterior.
+        value = cached
+
+        if (cached == null && artworkUri != null) {
+            // Pequeña espera: si la fila sale de pantalla enseguida (flick
+            // rápido), esta carga se cancela y nunca llega a empezar.
+            delay(70)
+
+            val loaded = if (fullQuality) {
+                ArtworkLoader.loadFull(
+                    context.applicationContext,
+                    artworkUri,
+                    sizePx
+                )
+            } else {
+                ArtworkLoader.load(
+                    context.applicationContext,
+                    artworkUri,
+                    sizePx
+                )
+            }
+
+            value = loaded?.asImageBitmap()
+        }
+    }
+
+    return bitmap
+}
+
+/**
  * Muestra la portada de una canción.
  *
  * Mientras carga (o si la canción no tiene portada) se dibuja [placeholder].
@@ -32,43 +93,15 @@ fun AlbumArt(
     sizePx: Int = 192,
     placeholder: @Composable () -> Unit = {}
 ) {
-    val context = LocalContext.current
-
-    // Si la portada ya está en memoria se usa al instante, sin parpadeo.
-    val cached = remember(artworkUri, sizePx) {
-        artworkUri
-            ?.let { ArtworkLoader.peek(it, sizePx) }
-            ?.asImageBitmap()
-    }
-
-    val bitmap by produceState<ImageBitmap?>(
-        initialValue = cached,
-        artworkUri,
-        sizePx
-    ) {
-        // Al cambiar de canción se descarta la portada anterior.
-        value = cached
-
-        if (cached == null && artworkUri != null) {
-            // Pequeña espera: si la fila sale de pantalla enseguida (flick
-            // rápido), esta carga se cancela y nunca llega a empezar.
-            delay(70)
-
-            value = ArtworkLoader
-                .load(context.applicationContext, artworkUri, sizePx)
-                ?.asImageBitmap()
-        }
-    }
+    val bitmap = rememberArtworkImage(artworkUri, sizePx)
 
     Box(
         modifier = modifier,
         contentAlignment = Alignment.Center
     ) {
-        val image = bitmap
-
-        if (image != null) {
+        if (bitmap != null) {
             Image(
-                bitmap = image,
+                bitmap = bitmap,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
@@ -80,9 +113,30 @@ fun AlbumArt(
 }
 
 /**
+ * Varios colores característicos de la portada (lista vacía mientras se
+ * calculan o si la canción no tiene portada).
+ */
+@Composable
+fun rememberArtworkPalette(artworkUri: Uri?): List<Color> {
+    val context = LocalContext.current
+
+    // Mientras se calcula la nueva, se conserva la anterior para que
+    // el cambio de colores sea gradual.
+    val colors by produceState(
+        initialValue = emptyList<Color>(),
+        artworkUri
+    ) {
+        value = artworkUri?.let {
+            ArtworkLoader.paletteColors(context.applicationContext, it)
+        } ?: emptyList()
+    }
+
+    return colors
+}
+
+/**
  * Color principal de la portada. Mientras se calcula (o si no hay portada)
- * devuelve [fallback]. Se usará en el mini reproductor y en la pantalla
- * de reproducción.
+ * devuelve [fallback].
  */
 @Composable
 fun rememberArtworkColor(

@@ -26,10 +26,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
+import com.nocturne.player.data.AudioQualityInfo
+import com.nocturne.player.data.AudioQualityReader
 import com.nocturne.player.ui.components.NavCapsule
 import com.nocturne.player.ui.components.rememberCapsuleScrollState
 import com.nocturne.player.ui.screens.AlbumDetailScreen
@@ -79,6 +83,7 @@ fun NocturneApp(vm: NocturneViewModel) {
     val favoriteTracks by vm.favoriteTracks.collectAsState()
     val favoriteAlbums by vm.favoriteAlbums.collectAsState()
     val playback by vm.playbackState.collectAsState()
+    val queue by vm.queue.collectAsState()
 
     // Copias locales para que Kotlin pueda comprobar que no son nulas.
     val selectedArtist = vm.selectedArtist
@@ -89,10 +94,27 @@ fun NocturneApp(vm: NocturneViewModel) {
         vm.tracks.firstOrNull { it.id.toString() == playback.mediaId }
     }
 
-    val qualityLabel = currentTrack
+    // Calidad real del archivo (frecuencia, bits...), leída del propio archivo.
+    val context = LocalContext.current
+
+    val qualityInfo by produceState<AudioQualityInfo?>(
+        initialValue = null,
+        currentTrack?.id
+    ) {
+        value = null
+
+        value = currentTrack?.let {
+            AudioQualityReader.read(context.applicationContext, it)
+        }
+    }
+
+    // Mientras se lee, se muestra lo que ya sabíamos de la canción.
+    val fallbackQualityLabel = currentTrack
         ?.let { listOfNotNull(it.audioQuality, it.audioFormat) }
         ?.joinToString(" • ")
         ?.takeIf { it.isNotBlank() }
+
+    val qualityLabel = qualityInfo?.shortLabel ?: fallbackQualityLabel
 
     val currentIsFavorite = favoriteTracks.any {
         it.itemId == playback.mediaId
@@ -213,7 +235,7 @@ fun NocturneApp(vm: NocturneViewModel) {
                             isLoading = vm.isLoading,
                             hasPermission = vm.hasPermission,
                             searchText = vm.searchText,
-                            onSearchTextChange = { vm.updateSearchText(it) },
+                            onSearchTextChange = { vm.updateOnlineLyricsEnabled(it) },
                             selectedLibrarySection = vm.selectedLibrarySection,
                             onLibrarySectionChange = {
                                 vm.selectLibrarySection(it)
@@ -247,6 +269,10 @@ fun NocturneApp(vm: NocturneViewModel) {
                                 excludedFoldersCount = vm.excludedFolders.size,
                                 onOpenExcludedFolders = {
                                     vm.openExcludedFolders()
+                                },
+                                onlineLyricsEnabled = vm.onlineLyricsEnabled,
+                                onOnlineLyricsChange = {
+                                    vm.setOnlineLyricsEnabled(it)
                                 },
                                 modifier = Modifier.padding(padding)
                             )
@@ -288,15 +314,23 @@ fun NocturneApp(vm: NocturneViewModel) {
                         playback = playback,
                         positionMs = { vm.positionMs },
                         qualityLabel = qualityLabel,
+                        qualityInfo = qualityInfo,
                         isFavorite = currentIsFavorite,
                         onClose = { vm.closePlayer() },
                         onTogglePlayPause = { vm.togglePlayPause() },
                         onNext = { vm.nextTrack() },
                         onPrevious = { vm.previousTrack() },
+                        onPreviousItem = { vm.previousItem() },
                         onSeek = { vm.seekTo(it) },
                         onToggleShuffle = { vm.toggleShuffle() },
                         onCycleRepeat = { vm.cycleRepeatMode() },
-                        onToggleFavorite = { vm.toggleCurrentTrackFavorite() }
+                        onToggleFavorite = { vm.toggleCurrentTrackFavorite() },
+                        queue = queue,
+                        onPlayQueueItem = { vm.playQueueItem(it) },
+                        onRemoveQueueItem = { vm.removeQueueItem(it) },
+                        lyricsState = vm.lyricsState,
+                        onRequestLyrics = { vm.loadLyrics() },
+                        onRetryLyrics = { vm.retryLyrics() }
                     )
                 }
             }

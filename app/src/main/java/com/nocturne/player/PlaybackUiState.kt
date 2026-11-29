@@ -19,3 +19,14 @@ data class PlaybackUiState(
     val shuffle: Boolean = false,
     val repeatMode: Int = Player.REPEAT_MODE_OFF
 )
+
+/** Una canción de la cola de reproducción. */
+data class QueueItem(
+    // Posición real dentro de la lista del reproductor.
+    val index: Int,
+    val mediaId: String,
+    val title: String,
+    val artist: String,
+    val uri: Uri?,
+    val durationMs: Long
+)

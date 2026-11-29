@@ -8,12 +8,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.FormatQuote
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -24,6 +28,8 @@ import com.nocturne.player.ui.theme.*
 fun SettingsScreen(
     excludedFoldersCount: Int,
     onOpenExcludedFolders: () -> Unit,
+    onlineLyricsEnabled: Boolean,
+    onOnlineLyricsChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
     LazyColumn(
@@ -80,6 +86,29 @@ fun SettingsScreen(
                     else -> "$excludedFoldersCount carpetas"
                 },
                 onClick = onOpenExcludedFolders
+            )
+
+            Spacer(
+                modifier = Modifier.height(28.dp)
+            )
+
+            // ---------------------------------------------------------
+            // REPRODUCCIÓN
+            // ---------------------------------------------------------
+
+            SettingsSectionTitle("REPRODUCCIÓN")
+
+            Spacer(
+                modifier = Modifier.height(12.dp)
+            )
+
+            SettingsSwitchItem(
+                icon = Icons.Filled.FormatQuote,
+                title = "Letras en línea",
+                subtitle = "Si la canción no trae letra, buscarla en internet " +
+                    "(LRCLIB). Se envía el título, artista y duración.",
+                checked = onlineLyricsEnabled,
+                onCheckedChange = onOnlineLyricsChange
             )
         }
     }
@@ -143,6 +172,63 @@ private fun SettingsItem(
             imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
             contentDescription = null,
             tint = TextSecondary
+        )
+    }
+}
+
+@Composable
+private fun SettingsSwitchItem(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(SurfaceDark)
+            .clickable { onCheckedChange(!checked) }
+            .padding(start = 16.dp, end = 12.dp, top = 14.dp, bottom = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = Accent,
+            modifier = Modifier.size(24.dp)
+        )
+
+        Spacer(modifier = Modifier.width(14.dp))
+
+        Column(
+            modifier = Modifier.weight(1f)
+        ) {
+            Text(
+                text = title,
+                color = TextPrimary,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium
+            )
+
+            Text(
+                text = subtitle,
+                color = TextSecondary,
+                fontSize = 12.sp
+            )
+        }
+
+        Spacer(modifier = Modifier.width(8.dp))
+
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color.White,
+                checkedTrackColor = Accent
+            )
         )
     }
 }

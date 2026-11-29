@@ -28,7 +28,18 @@ class SettingsStore(context: Context) {
             .apply()
     }
 
+    /** Si se permite buscar letras en internet (por defecto, sí). */
+    fun isOnlineLyricsEnabled(): Boolean =
+        prefs.getBoolean(KEY_ONLINE_LYRICS, true)
+
+    fun setOnlineLyricsEnabled(enabled: Boolean) {
+        prefs.edit()
+            .putBoolean(KEY_ONLINE_LYRICS, enabled)
+            .apply()
+    }
+
     private companion object {
         const val KEY_EXCLUDED_FOLDERS = "excluded_folders"
+        const val KEY_ONLINE_LYRICS = "online_lyrics"
     }
 }

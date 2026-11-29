@@ -2,6 +2,7 @@ package com.nocturne.player
 
 import android.content.ComponentName
 import android.content.Context
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
@@ -27,10 +28,24 @@ class PlaybackController(
     private val _state = MutableStateFlow(PlaybackUiState())
     val state: StateFlow<PlaybackUiState> = _state.asStateFlow()
 
+    // Canción actual y las que vienen después, en el orden en que sonarán.
+    private val _queue = MutableStateFlow<List<QueueItem>>(emptyList())
+    val queue: StateFlow<List<QueueItem>> = _queue.asStateFlow()
+
     // Se avisa de cualquier cambio del reproductor y se actualiza el estado.
     private val playerListener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
             publish()
+
+            if (events.containsAny(
+                    Player.EVENT_TIMELINE_CHANGED,
+                    Player.EVENT_MEDIA_ITEM_TRANSITION,
+                    Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED,
+                    Player.EVENT_POSITION_DISCONTINUITY
+                )
+            ) {
+                publishQueue()
+            }
         }
     }
 
@@ -45,6 +60,7 @@ class PlaybackController(
 
                 // Si la música ya estaba sonando, se refleja de inmediato.
                 publish()
+                publishQueue()
 
                 onConnected()
             },
@@ -83,6 +99,60 @@ class PlaybackController(
             shuffle = player.shuffleModeEnabled,
             repeatMode = player.repeatMode
         )
+    }
+
+    // Recorre la lista en el orden de reproducción (respeta el modo aleatorio).
+    private fun publishQueue() {
+        val player = controller ?: return
+        val timeline = player.currentTimeline
+
+        if (timeline.isEmpty) {
+            _queue.value = emptyList()
+            return
+        }
+
+        val items = ArrayList<QueueItem>()
+
+        var index = player.currentMediaItemIndex
+        var guard = 0
+
+        while (index != C.INDEX_UNSET && guard < 1000) {
+            val item = player.getMediaItemAt(index)
+            val metadata = item.mediaMetadata
+
+            items.add(
+                QueueItem(
+                    index = index,
+                    mediaId = item.mediaId,
+                    title = metadata.title?.toString().orEmpty(),
+                    artist = metadata.artist?.toString().orEmpty(),
+                    uri = item.localConfiguration?.uri,
+                    durationMs = metadata.durationMs ?: 0L
+                )
+            )
+
+            index = timeline.getNextWindowIndex(
+                index,
+                Player.REPEAT_MODE_OFF,
+                player.shuffleModeEnabled
+            )
+
+            guard++
+        }
+
+        _queue.value = items
+    }
+
+    // Salta a una canción de la cola y la reproduce.
+    fun playQueueItem(index: Int) {
+        val player = controller ?: return
+
+        player.seekTo(index, 0L)
+        player.play()
+    }
+
+    fun removeQueueItem(index: Int) {
+        controller?.removeMediaItem(index)
     }
 
     fun currentPosition(): Long =
@@ -143,6 +213,11 @@ class PlaybackController(
         // Si la canción lleva más de unos segundos, vuelve a su inicio;
         // si no, pasa a la anterior.
         controller?.seekToPrevious()
+    }
+
+    // Pasa siempre a la canción anterior (al deslizar la portada).
+    fun previousItem() {
+        controller?.seekToPreviousMediaItem()
     }
 
     fun seekTo(positionMs: Long) {
