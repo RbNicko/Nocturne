@@ -21,3 +21,6 @@ local.properties
 # Sistema operativo
 .DS_Store
 Thumbs.db
+
+# Datos locales de Nocturne
+db_check/
