@@ -574,6 +574,10 @@ class NocturneViewModel(application: Application) : AndroidViewModel(application
         playbackController.removeQueueItem(index)
     }
 
+    fun moveQueueItemNext(index: Int) {
+        playbackController.moveQueueItemNext(index)
+    }
+
     // Busca la letra de la canción actual (si todavía no se ha buscado).
     fun loadLyrics() {
         val mediaId = playbackState.value.mediaId ?: return

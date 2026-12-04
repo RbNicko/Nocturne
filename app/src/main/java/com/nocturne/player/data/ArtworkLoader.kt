@@ -15,16 +15,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 
-/**
- * Carga portadas de canciones y calcula su color dominante.
- *
- * - Las portadas se guardan en una caché en memoria, así que cada una se
- *   lee del archivo una sola vez, aunque aparezca en varias pantallas.
- * - Las canciones sin portada se recuerdan para no volver a intentarlo.
- */
 object ArtworkLoader {
 
-    // La caché ocupa como máximo 1/8 de la memoria disponible de la app.
     private val bitmapCache = object : LruCache<String, Bitmap>(
         (Runtime.getRuntime().maxMemory() / 1024 / 8).toInt()
     ) {
@@ -32,31 +24,24 @@ object ArtworkLoader {
             value.allocationByteCount / 1024
     }
 
-    // Canciones de las que ya sabemos que no tienen portada.
-    private val missing = ConcurrentHashMap.newKeySet<String>()
-
-    // Color dominante por canción (0 = no se pudo calcular).
-    private val colorCache = ConcurrentHashMap<String, Int>()
-
-    // Como máximo 3 portadas se cargan al mismo tiempo. Antes se lanzaban
-    // decenas a la vez durante un flick y competían con el scroll.
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     private val loaderDispatcher: CoroutineDispatcher =
         Dispatchers.IO.limitedParallelism(3)
 
+    private val missing = ConcurrentHashMap.newKeySet<String>()
+    private val colorCache = ConcurrentHashMap<String, Int>()
+
     private fun cacheKey(uri: Uri, sizePx: Int) = "$uri@$sizePx"
 
-    /** Devuelve la portada si ya está en memoria, sin leer ningún archivo. */
     fun peek(uri: Uri, sizePx: Int): Bitmap? =
         bitmapCache.get(cacheKey(uri, sizePx))
 
     private fun fullKey(uri: Uri, maxPx: Int) = "$uri@full$maxPx"
 
-    /** Igual que [peek], pero para la versión de máxima calidad. */
     fun peekFull(uri: Uri, maxPx: Int): Bitmap? =
         bitmapCache.get(fullKey(uri, maxPx))
 
-    /** Carga la portada de una canción (en un hilo secundario). */
+
     suspend fun load(
         context: Context,
         uri: Uri,
@@ -77,13 +62,10 @@ object ArtworkLoader {
             return@withContext null
         }
 
-        // Se guarda tal cual (en Android 10+ llega como bitmap "hardware",
-        // que ya está en la memoria de la GPU y se dibuja sin coste extra).
         bitmapCache.put(key, bitmap)
         bitmap
     }
 
-    /** Carga por adelantado las portadas indicadas, de una en una. */
     suspend fun preload(
         context: Context,
         uris: List<Uri>,
@@ -189,7 +171,98 @@ object ArtworkLoader {
         colors.map { Color(it) }
     }
 
-    /** Color principal de la portada, o null si no tiene portada. */
+
+        suspend fun shouldUseDarkAlbumText(
+            context: Context,
+            uri: Uri,
+            targetAspectRatio: Float,
+            regionTop: Float = 0.60f,
+            regionBottom: Float = 0.90f
+        ): Boolean? = withContext(Dispatchers.Default) {
+
+            val bitmap = loadFull(context, uri, 1600)
+                ?: return@withContext null
+
+            val softwareBitmap = toSoftware(bitmap)
+
+            val sourceWidth = softwareBitmap.width
+            val sourceHeight = softwareBitmap.height
+
+            if (
+                sourceWidth <= 0 ||
+                sourceHeight <= 0 ||
+                targetAspectRatio <= 0f
+            ) {
+                return@withContext null
+            }
+
+            val sourceAspectRatio = sourceWidth.toFloat() / sourceHeight
+
+            val cropWidth: Float
+            val cropHeight: Float
+
+            if (sourceAspectRatio > targetAspectRatio) {
+                cropHeight = sourceHeight.toFloat()
+                cropWidth = cropHeight * targetAspectRatio
+            } else {
+                cropWidth = sourceWidth.toFloat()
+                cropHeight = cropWidth / targetAspectRatio
+            }
+
+            val left = (sourceWidth - cropWidth) / 2f
+            val top = (sourceHeight - cropHeight) / 2f
+
+            val startY = (top + cropHeight * regionTop)
+                .toInt()
+                .coerceIn(0, sourceHeight - 1)
+
+            val endY = (top + cropHeight * regionBottom)
+                .toInt()
+                .coerceIn(startY + 1, sourceHeight)
+
+            val startX = left.toInt().coerceIn(0, sourceWidth - 1)
+            val endX = (left + cropWidth)
+                .toInt()
+                .coerceIn(startX + 1, sourceWidth)
+
+            val luminances = ArrayList<Double>()
+
+            val stepX = ((endX - startX) / 48).coerceAtLeast(1)
+            val stepY = ((endY - startY) / 24).coerceAtLeast(1)
+
+            for (y in startY until endY step stepY) {
+                for (x in startX until endX step stepX) {
+                    val pixel = softwareBitmap.getPixel(x, y)
+
+                    val red = android.graphics.Color.red(pixel) / 255.0
+                    val green = android.graphics.Color.green(pixel) / 255.0
+                    val blue = android.graphics.Color.blue(pixel) / 255.0
+
+                    fun linearize(value: Double): Double =
+                        if (value <= 0.04045) {
+                            value / 12.92
+                        } else {
+                            Math.pow((value + 0.055) / 1.055, 2.4)
+                        }
+
+                    val luminance =
+                        0.2126 * linearize(red) +
+                        0.7152 * linearize(green) +
+                        0.0722 * linearize(blue)
+
+                    luminances.add(luminance)
+                }
+            }
+
+            if (luminances.isEmpty()) {
+                return@withContext null
+            }
+
+            luminances.sort()
+            val median = luminances[luminances.size / 2]
+            median > 0.179
+        }
+
     suspend fun dominantColor(
         context: Context,
         uri: Uri

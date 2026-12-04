@@ -1,6 +1,5 @@
-package com.nocturne.player.ui.screens
+﻿package com.nocturne.player.ui.screens
 
-import android.media.AudioManager
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -10,16 +9,13 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import kotlin.math.PI
 import kotlin.math.sin
 import android.net.Uri
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.background
@@ -29,7 +25,6 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -37,30 +32,12 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.FormatQuote
-import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Repeat
-import androidx.compose.material.icons.filled.RepeatOne
-import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.SkipPrevious
-import androidx.compose.material.icons.filled.SmartDisplay
-import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -92,11 +69,9 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -105,16 +80,14 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.media3.common.Player
-import com.nocturne.player.PlaybackUiState
-import com.nocturne.player.ui.components.AlbumArt
-import com.nocturne.player.ui.components.SmokeBackground
-import com.nocturne.player.ui.components.rememberArtworkColor
-import com.nocturne.player.ui.components.rememberArtworkPalette
+
 import com.nocturne.player.ui.components.rememberArtworkImage
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
+import com.nocturne.player.data.LyricsUiState
+import com.nocturne.player.ui.components.LyricsOverlay
+
 
 // Relleno y borde de los botones de "cristal".
 internal val GlassFill = Color.White.copy(alpha = 0.10f)
@@ -178,7 +151,7 @@ internal fun GlassPill(
     )
 }
 
-// Icono con un puntito debajo cuando la función está activa.
+// Icono con un puntito debajo cuando la funciÃ³n estÃ¡ activa.
 @Composable
 internal fun IconWithDot(
     icon: ImageVector,
@@ -193,14 +166,14 @@ internal fun IconWithDot(
             imageVector = icon,
             contentDescription = contentDescription,
             tint = Color.White,
-            modifier = Modifier.size(24.dp)
+            modifier = Modifier.size(20.dp)
         )
 
         if (active) {
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = 9.dp)
+                    .padding(bottom = 7.dp)
                     .size(4.dp)
                     .clip(CircleShape)
                     .background(Color.White)
@@ -210,10 +183,10 @@ internal fun IconWithDot(
 }
 
 /**
- * Barra de progreso: línea fina con un círculo que se puede arrastrar.
+ * Barra de progreso: lÃ­nea fina con un cÃ­rculo que se puede arrastrar.
  * Encima hay hasta 3 ondas de colores (los de la portada) que nacen en el
- * inicio de la barra y siguen al círculo; cada una se mueve a su manera.
- * Las ondas se detienen cuando la música está en pausa.
+ * inicio de la barra y siguen al cÃ­rculo; cada una se mueve a su manera.
+ * Las ondas se detienen cuando la mÃºsica estÃ¡ en pausa.
  *
  * [progress] devuelve el avance (0..1); se lee al dibujar para no recomponer.
  */
@@ -228,13 +201,13 @@ internal fun SeekBar(
     isPlaying: Boolean,
     modifier: Modifier = Modifier
 ) {
-    // Siempre se usan las versiones más recientes de las funciones, aunque
-    // los gestos se hayan registrado antes (la duración cambia con cada canción).
+    // Siempre se usan las versiones mÃ¡s recientes de las funciones, aunque
+    // los gestos se hayan registrado antes (la duraciÃ³n cambia con cada canciÃ³n).
     val currentOnSeek by rememberUpdatedState(onSeek)
     val currentOnDragChange by rememberUpdatedState(onDragChange)
     val currentDrag by rememberUpdatedState(dragFraction)
 
-    // Reloj de las ondas: solo avanza mientras suena la música.
+    // Reloj de las ondas: solo avanza mientras suena la mÃºsica.
     var time by remember { mutableFloatStateOf(0f) }
 
     LaunchedEffect(isPlaying) {
@@ -286,10 +259,10 @@ internal fun SeekBar(
                 val trackHeight = 4.dp.toPx()
                 val thumbRadius = 9.dp.toPx()
 
-                // La línea queda abajo para dejar espacio a las ondas.
+                // La lÃ­nea queda abajo para dejar espacio a las ondas.
                 val centerY = size.height - 14.dp.toPx()
 
-                // El círculo nunca se sale de los extremos de la barra.
+                // El cÃ­rculo nunca se sale de los extremos de la barra.
                 val centerX = thumbRadius + fraction *
                     (size.width - thumbRadius * 2f)
 
@@ -326,14 +299,14 @@ internal fun SeekBar(
     )
 }
 
-// Parámetros propios de cada onda (hasta 3), para que se muevan distinto.
+// ParÃ¡metros propios de cada onda (hasta 3), para que se muevan distinto.
 private val WAVE_SPEEDS = floatArrayOf(1.0f, -0.7f, 1.4f)
 private val WAVE_LENGTHS_DP = floatArrayOf(72f, 104f, 54f)
 private val WAVE_BREATH_RATES = floatArrayOf(0.7f, 1.1f, 0.45f)
 private val WAVE_STRENGTH = floatArrayOf(1.0f, 0.75f, 0.55f)
 
-// Dibuja las ondas entre [startX] y [endX], por encima de la línea.
-// Valen cero en los dos extremos, así nacen del inicio y terminan en el círculo.
+// Dibuja las ondas entre [startX] y [endX], por encima de la lÃ­nea.
+// Valen cero en los dos extremos, asÃ­ nacen del inicio y terminan en el cÃ­rculo.
 private fun DrawScope.drawWaves(
     startX: Float,
     endX: Float,
@@ -347,7 +320,7 @@ private fun DrawScope.drawWaves(
 
     val segments = (length / 4.dp.toPx()).toInt().coerceAtLeast(8)
 
-    // Las ondas crecen a medida que la canción avanza.
+    // Las ondas crecen a medida que la canciÃ³n avanza.
     val growth = (length / 160.dp.toPx()).coerceIn(0.25f, 1f)
 
     val twoPi = (2.0 * PI).toFloat()
@@ -439,12 +412,7 @@ internal fun formatTime(ms: Long): String {
     return "$minutes:${seconds.toString().padStart(2, '0')}"
 }
 
-/**
- * Una portada con su capa difuminada.
- *
- * Primero se muestra la versión pequeña (ya en memoria) y, cuando termina
- * de cargar, se reemplaza por la original en alta calidad.
- */
+
 @Composable
 internal fun CoverLayer(
     artworkUri: Uri?,
@@ -507,27 +475,19 @@ internal fun CoverLayer(
     }
 }
 
-/**
- * Dibuja la portada ampliada (sin deformarla) hasta cubrir el ancho de la
- * pantalla y la zona de la portada, recortando lo que sobre. Por debajo,
- * la propia imagen se refleja: ahí queda oculta bajo el desenfoque, el tinte
- * y el humo.
- *
- * (Es el punto donde más adelante se podrá reemplazar la imagen estática
- * por un arte animado o canvas.)
- */
+
 @Composable
 internal fun CoverBackdrop(
     image: ImageBitmap,
     modifier: Modifier = Modifier,
-    // Qué parte de la pantalla (de arriba hacia abajo) ocupa la portada.
+    // QuÃ© parte de la pantalla (de arriba hacia abajo) ocupa la portada.
     coverHeightFraction: Float = 0.66f
 ) {
     Canvas(modifier = modifier) {
         val width = size.width
         val coverHeight = size.height * coverHeightFraction
 
-        // Ampliación "cubrir": llena el ancho y la zona de la portada.
+        // AmpliaciÃ³n "cubrir": llena el ancho y la zona de la portada.
         val scale = max(
             width / image.width,
             coverHeight / image.height
@@ -585,7 +545,7 @@ internal fun TitleText(
     Text(
         text = text,
         color = Color.White,
-        fontSize = 30.sp,
+        fontSize = 26.sp,
         fontWeight = FontWeight.ExtraBold,
         maxLines = 1,
         softWrap = false,
@@ -594,11 +554,6 @@ internal fun TitleText(
     )
 }
 
-/**
- * Título en una sola línea. Si no cabe, se muestra cortado con "..." y,
- * tras una breve pausa, se desplaza solo hasta que termina el título y
- * vuelve a su posición original. Se repite mientras sea la misma canción.
- */
 @Composable
 internal fun MarqueeTitle(
     text: String,
@@ -627,8 +582,8 @@ internal fun MarqueeTitle(
             offsetPx.snapTo(0f)
             scrolling = true
 
-            // Se recorre el título completo más un espacio: al terminar, la
-            // segunda copia queda justo donde empezó la primera.
+            // Se recorre el tÃ­tulo completo mÃ¡s un espacio: al terminar, la
+            // segunda copia queda justo donde empezÃ³ la primera.
             val distance = fullWidth + gapPx
 
             offsetPx.animateTo(
@@ -650,7 +605,7 @@ internal fun MarqueeTitle(
             .onSizeChanged { containerWidth = it.width }
     ) {
 
-        // Medición invisible del ancho real del título.
+        // MediciÃ³n invisible del ancho real del tÃ­tulo.
         TitleText(
             text = text,
             modifier = Modifier
@@ -678,5 +633,35 @@ internal fun MarqueeTitle(
             // Quieto: si no cabe, termina en "...".
             TitleText(text = text, ellipsize = true)
         }
+    }
+}
+
+@Composable
+internal fun CompactLyricsLayer(
+    visible: Boolean,
+    state: LyricsUiState,
+    positionMs: () -> Long,
+    onSeek: (Long) -> Unit,
+    onRetry: () -> Unit,
+    onDismiss: () -> Unit,
+    topExtensionPx: Int,
+    modifier: Modifier = Modifier
+){
+    AnimatedVisibility(
+        visible = visible,
+        modifier = modifier,
+        enter = fadeIn(),
+        exit = fadeOut()
+    ) {
+        LyricsOverlay(
+            activeLineOffsetFraction = 0.15f,
+            topExtensionPx = topExtensionPx,
+            state = state,
+            positionMs = positionMs,
+            onSeek = onSeek,
+            onRetry = onRetry,
+            onDismiss = onDismiss,
+            modifier = Modifier.fillMaxSize()
+        )
     }
 }

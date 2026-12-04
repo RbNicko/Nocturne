@@ -155,6 +155,21 @@ class PlaybackController(
         controller?.removeMediaItem(index)
     }
 
+    // "Reproducir después": coloca la canción justo después de la actual.
+    // Con el modo aleatorio no se puede, porque el orden lo decide el reproductor.
+    fun moveQueueItemNext(index: Int) {
+        val player = controller ?: return
+
+        if (player.shuffleModeEnabled) return
+
+        val current = player.currentMediaItemIndex
+        val target = if (index > current) current + 1 else current
+
+        if (index != target) {
+            player.moveMediaItem(index, target)
+        }
+    }
+
     fun currentPosition(): Long =
         (controller?.currentPosition ?: 0L).coerceAtLeast(0L)
 

@@ -12,6 +12,8 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -21,7 +23,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nocturne.player.data.AlbumInfo
 import com.nocturne.player.ui.theme.*
-
+import com.nocturne.player.ui.components.AlbumArt
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material.icons.filled.MoreVert
 
 @Composable
 fun AlbumDetailScreen(
@@ -33,9 +40,26 @@ fun AlbumDetailScreen(
     isFavorite: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val artworkUri = album.tracks.firstOrNull()?.uri
+
+    var showTextColorMenu by remember { mutableStateOf(false) }
+    var useDarkAlbumText by remember { mutableStateOf(false) }
+
+    val albumTextColor = if (useDarkAlbumText) {
+        Color(0xFF101010)
+    } else {
+        Color.White
+    }
+
+    val albumSecondaryTextColor = if (useDarkAlbumText) {
+        Color(0xFF404040)
+    } else {
+        Color(0xFFE0E0E0)
+    }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
+
         contentPadding = PaddingValues(bottom = 32.dp)
     ) {
 
@@ -47,51 +71,128 @@ fun AlbumDetailScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
 
-                // BANNER DEL ÁLBUM
+
+            // BANNER INMERSIVO DEL ÁLBUM
 
                 Box(
                     modifier = Modifier
-                    .fillMaxWidth()
-                    .height(240.dp)
-                    .background(
-                        brush = Brush.verticalGradient(
-                            colorStops = arrayOf(
-                                0.0f to SurfaceDark,
-                                0.45f to SurfaceDark,
-                                1.0f to Background
-                            )
-                        )
-                    )
+                        .fillMaxWidth()
+                        .height(450.dp)
                 ) {
 
+                // PORTADA
+                AlbumArt(
+                    artworkUri = artworkUri,
+                    modifier = Modifier.fillMaxSize(),
+                    sizePx = 1600,
+                    fullQuality = true
+                )
+
+                // TRANSICIÓN DE LA PORTADA AL FONDO
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .offset(y = 5.dp)
+                        .background(
+                            Brush.verticalGradient(
+                                colorStops = arrayOf(
+                                    0.0f to SurfaceDark.copy(alpha = 0.0f),
+                                    0.40f to SurfaceDark.copy(alpha = 0.05f),
+                                    0.60f to Background.copy(alpha = 0.18f),
+                                    0.75f to Background.copy(alpha = 0.48f),
+                                    0.90f to Background.copy(alpha = 0.82f),
+                                    1.0f to Background
+                                )
+                            )
+                        )
+                )
+
+                // REGRESAR
+                IconButton(
+                    onClick = onBack,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(start = 12.dp, top = 36.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Volver",
+                        tint = TextPrimary
+                    )
+                }
+
+
+                // OPCIONES DE COLOR DEL TEXTO
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(start = 12.dp, top = 36.dp)
+                ) {
                     IconButton(
-                        onClick = onBack,
-                        modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .padding(12.dp)
+                        onClick = { showTextColorMenu = true }
                     ) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Volver",
+                            imageVector = Icons.Filled.MoreVert,
+                            contentDescription = "Opciones de color",
                             tint = TextPrimary
+                        )
+                    }
+
+                    DropdownMenu(
+                        expanded = showTextColorMenu,
+                        onDismissRequest = { showTextColorMenu = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(18.dp)
+                                            .background(Color.White, CircleShape)
+                                    )
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Text("Texto blanco")
+                                }
+                            },
+                            onClick = {
+                                useDarkAlbumText = false
+                                showTextColorMenu = false
+                            }
+                        )
+
+                        DropdownMenuItem(
+                            text = {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(18.dp)
+                                            .background(Color(0xFF101010), CircleShape)
+                                    )
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Text("Texto negro")
+                                }
+                            },
+                            onClick = {
+                                useDarkAlbumText = true
+                                showTextColorMenu = false
+                            }
                         )
                     }
                 }
 
-                // INFORMACIÓN DEL ÁLBUM
 
+                // INFORMACIÓN DEL ÁLBUM
                 Column(
                     modifier = Modifier
+                        .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .padding(horizontal = 22.dp),
+                        .padding(horizontal = 22.dp)
+                        .padding(bottom = 45.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
                     Text(
                         text = album.title,
-                        color = TextPrimary,
+                        color = albumTextColor,
                         fontSize = 26.sp,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center
@@ -101,48 +202,53 @@ fun AlbumDetailScreen(
 
                     Text(
                         text = album.artist,
-                        color = TextSecondary,
+                        color = albumSecondaryTextColor,
                         fontSize = 15.sp,
                         textAlign = TextAlign.Center
                     )
 
-                    Spacer(modifier = Modifier.height(22.dp))
+                    Spacer(modifier = Modifier.height(7.dp))
 
-
-                    // DETALLES DEL ÁLBUM
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                    // METADATA
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(
+                                12.dp,
+                                Alignment.CenterHorizontally
+                            ),
+                            verticalAlignment = Alignment.CenterVertically
+                        )   {
                         AlbumMetadataItem(
                             value = album.genre ?: "—",
-                            modifier = Modifier.weight(1f)
+                            color = albumTextColor,
                         )
 
                         AlbumMetadataItem(
                             value = album.year?.toString() ?: "—",
-                            modifier = Modifier.weight(1f)
+                            color = albumTextColor,
                         )
 
                         AlbumMetadataItem(
                             value = album.audioQuality,
-                            modifier = Modifier.weight(1f)
+                            color = albumTextColor,
                         )
 
                         AlbumMetadataItem(
                             value = album.audioFormat,
-                            modifier = Modifier.weight(1f)
+                            color = albumTextColor,
                         )
                     }
+                }
+            }
 
-                        Spacer(modifier = Modifier.height(24.dp))
+    Spacer(modifier = Modifier.height(3.dp))
 
     // BOTONES DEL ÁLBUM
 
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .offset(y = (-40).dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -214,7 +320,9 @@ fun AlbumDetailScreen(
                     // LISTA DE CANCIONES
 
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
@@ -241,6 +349,7 @@ fun AlbumDetailScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .padding(horizontal = 20.dp)
                                 .padding(vertical = 10.dp)
                         ) {
 
@@ -262,18 +371,18 @@ fun AlbumDetailScreen(
             }
         }
     }
-}
 
 @Composable
 private fun AlbumMetadataItem(
     value: String,
+    color: Color = TextPrimary,
     modifier: Modifier = Modifier
 ) {
     Text(
         text = value,
-        color = TextPrimary,
+        color = color,
         fontSize = 13.sp,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Normal,
         textAlign = TextAlign.Center,
         maxLines = 1,
         modifier = modifier

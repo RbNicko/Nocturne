@@ -1,60 +1,26 @@
-package com.nocturne.player.ui.screens
+﻿package com.nocturne.player.ui.screens
 
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.FormatQuote
-import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Repeat
-import androidx.compose.material.icons.filled.RepeatOne
-import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.SkipPrevious
-import androidx.compose.material.icons.filled.SmartDisplay
-import androidx.compose.material.icons.filled.VolumeUp
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -64,10 +30,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -78,35 +41,19 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.media3.common.Player
+import android.media.AudioManager
 import com.nocturne.player.PlaybackUiState
 import com.nocturne.player.QueueItem
 import com.nocturne.player.data.AudioQualityInfo
 import com.nocturne.player.data.LyricsUiState
-import com.nocturne.player.ui.components.AudioQualityDetails
-import com.nocturne.player.ui.components.GlassSheet
-import com.nocturne.player.ui.components.LyricsContent
-import com.nocturne.player.ui.components.QueueContent
-import com.nocturne.player.ui.components.SmokeBackground
 import com.nocturne.player.ui.components.readVolumeText
 import com.nocturne.player.ui.components.rememberArtworkColor
 import com.nocturne.player.ui.components.rememberArtworkPalette
-import kotlin.math.abs
-import kotlin.math.max
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import kotlin.math.roundToInt
 
-/**
- * Pantalla de reproducción.
- *
- * Gestos:
- * - Deslizar hacia abajo: cierra el reproductor.
- * - Deslizar hacia arriba: abre la cola de reproducción.
- * - Botón de comillas: letra de la canción.
- * - Deslizar la portada hacia los lados: siguiente / anterior.
- * - Tocar la portada: oculta o muestra los controles.
- */
 @Composable
 fun PlayerScreen(
     playback: PlaybackUiState,
@@ -126,6 +73,7 @@ fun PlayerScreen(
     queue: List<QueueItem>,
     onPlayQueueItem: (Int) -> Unit,
     onRemoveQueueItem: (Int) -> Unit,
+    onPlayNextQueueItem: (Int) -> Unit,
     lyricsState: LyricsUiState,
     onRequestLyrics: () -> Unit,
     onRetryLyrics: () -> Unit,
@@ -135,7 +83,7 @@ fun PlayerScreen(
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
 
-    // Vibración leve en los botones y marcada al cambiar de canción.
+    // VibraciÃ³n leve en los botones y marcada al cambiar de canciÃ³n.
     fun tick() {
         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
     }
@@ -152,7 +100,7 @@ fun PlayerScreen(
 
     val palette = rememberArtworkPalette(playback.artworkUri)
 
-    // Colores de las ondas de la barra (máximo 3); los muy oscuros se aclaran.
+    // Colores de las ondas de la barra (mÃ¡ximo 3); los muy oscuros se aclaran.
     val waveColors = remember(palette) {
         palette
             .map {
@@ -164,21 +112,26 @@ fun PlayerScreen(
 
     // ---- Estado de la pantalla ----
 
-    // Posición (0..1) donde el usuario arrastra la barra; null si no arrastra.
+    // PosiciÃ³n (0..1) donde el usuario arrastra la barra; null si no arrastra.
     var dragFraction by remember { mutableStateOf<Float?>(null) }
 
     var showQuality by remember { mutableStateOf(false) }
     var showQueue by remember { mutableStateOf(false) }
     var showLyrics by remember { mutableStateOf(false) }
+    var immersiveLyrics by remember { mutableStateOf(false) }
 
-    // Con una hoja abierta, los gestos de la pantalla quedan desactivados.
-    val anySheetOpen = showQuality || showQueue || showLyrics
+    // Con una hoja abierta, o letras inmersivas, los gestos de la pantalla quedan desactivados.
+    val anySheetOpen = showQuality || showQueue || immersiveLyrics
 
     // Modo inmersivo: solo se ve la portada.
     var immersive by remember { mutableStateOf(false) }
 
     var screenWidthPx by remember { mutableIntStateOf(0) }
     var screenHeightPx by remember { mutableIntStateOf(0) }
+
+    // GeometrÃ­a del espacio reservado para las letras compactas.
+    var compactLyricsTopPx by remember { mutableIntStateOf(0) }
+    var compactLyricsHeightPx by remember { mutableIntStateOf(0) }
 
     // Deslizar hacia abajo (cerrar) o hacia arriba (cola).
     var dragY by remember { mutableFloatStateOf(0f) }
@@ -187,7 +140,7 @@ fun PlayerScreen(
     // Deslizar la portada hacia los lados.
     var coverDragX by remember { mutableFloatStateOf(0f) }
 
-    // Inclinación del teléfono (efecto de profundidad en la portada).
+    // InclinaciÃ³n del telÃ©fono (efecto de profundidad en la portada).
     var tiltX by remember { mutableFloatStateOf(0f) }
     var tiltY by remember { mutableFloatStateOf(0f) }
 
@@ -222,10 +175,16 @@ fun PlayerScreen(
         onDispose { sensorManager?.unregisterListener(listener) }
     }
 
-    // El gesto de atrás sale primero del modo inmersivo.
-    BackHandler(enabled = immersive) { immersive = false }
+    // El gesto de atrÃ¡s sale primero del modo inmersivo (portada o letras).
+    BackHandler(enabled = immersive || immersiveLyrics) {
+        if (immersiveLyrics) {
+            immersiveLyrics = false
+        } else {
+            immersive = false
+        }
+    }
 
-    // Al abrir la letra (o al cambiar de canción con la letra abierta) se busca.
+    // Al abrir la letra (o al cambiar de canciÃ³n con la letra abierta) se busca.
     LaunchedEffect(playback.mediaId, showLyrics) {
         if (showLyrics) onRequestLyrics()
     }
@@ -253,7 +212,7 @@ fun PlayerScreen(
                     .coerceIn(0f, 1f) * 0.4f
             }
             .background(Color.Black)
-            // Evita que los toques atraviesen la pantalla hacia lo que hay detrás.
+            // Evita que los toques atraviesen la pantalla hacia lo que hay detrÃ¡s.
             .pointerInput(Unit) { detectTapGestures { } }
             .draggable(
                 state = closeDragState,
@@ -266,8 +225,8 @@ fun PlayerScreen(
 
                     if (dragY > closeDistance || velocity > 1800f) {
 
-                        // Cierra; la animación de salida continúa desde donde
-                        // el usuario soltó la pantalla.
+                        // Cierra; la animaciÃ³n de salida continÃºa desde donde
+                        // el usuario soltÃ³ la pantalla.
                         onClose()
 
                     } else {
@@ -289,74 +248,25 @@ fun PlayerScreen(
             )
     ) {
 
-        // 1. Portada, con cambio suave entre canciones. Se desplaza un poco
-        //    con el dedo (al deslizar) y con la inclinación del teléfono.
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    translationX = tiltX * parallaxX + coverDragX * 0.5f
-                    translationY = tiltY * parallaxY
 
-                    // Un poco más grande para que no se vean los bordes al moverla.
-                    scaleX = 1.06f
-                    scaleY = 1.06f
-
-                    alpha = 1f - (abs(coverDragX) / max(screenWidthPx, 1)) * 0.5f
-                }
-        ) {
-            Crossfade(
-                targetState = playback.artworkUri,
-                animationSpec = tween(durationMillis = 500),
-                label = "cover"
-            ) { uri ->
-                CoverLayer(
-                    artworkUri = uri,
-                    fallbackColor = scrimColor
-                )
-            }
-        }
-
-        // 2. Sombra superior, para que se lean los botones y el texto.
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(180.dp)
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            Color.Black.copy(alpha = 0.45f),
-                            Color.Transparent
-                        )
-                    )
-                )
-        )
-
-        // 3. Tinte oscuro con el color de la portada.
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        0.50f to Color.Transparent,
-                        0.70f to scrimColor.copy(alpha = 0.60f),
-                        1.00f to scrimColor.copy(alpha = 0.96f)
-                    )
-                )
-        )
-
-        // 4. Humo animado con los colores de la portada, detrás de los controles.
-        SmokeBackground(
-            colors = palette,
+        // 1. Capa visual de fondo.
+        PlayerBackgroundLayer(
+            artworkUri = playback.artworkUri,
+            scrimColor = scrimColor,
+            palette = palette,
             isPlaying = playback.isPlaying,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .fillMaxHeight(0.58f)
+            tiltX = tiltX,
+            tiltY = tiltY,
+            parallaxX = parallaxX,
+            parallaxY = parallaxY,
+            coverDragX = coverDragX,
+            screenWidthPx = screenWidthPx
         )
 
-        // 5. Zona de gestos sobre la portada: tocar (modo inmersivo) y
-        //    deslizar hacia los lados (cambiar de canción).
+        // 2. Zona de gestos sobre la portada: tocar (modo inmersivo) y
+        //    deslizar hacia los lados (cambiar de canciÃ³n).
+
+
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -396,6 +306,22 @@ fun PlayerScreen(
                 )
         )
 
+        ImmersiveLyricsLayer(
+            visible = showLyrics && immersiveLyrics,
+            state = lyricsState,
+            positionMs = positionMs,
+            onSeek = { ms ->
+                tick()
+                onSeek(ms)
+            },
+            onRetry = onRetryLyrics,
+            onDismiss = {
+                showLyrics = false
+                immersiveLyrics = false
+            },
+            modifier = Modifier.fillMaxSize()
+)
+
         // 6. Contenido.
         Column(
             modifier = Modifier
@@ -406,432 +332,120 @@ fun PlayerScreen(
 
             // ---- Barra superior ----
 
-            AnimatedVisibility(
-                visible = !immersive,
-                enter = fadeIn() + slideInVertically { -it / 2 },
-                exit = fadeOut() + slideOutVertically { -it / 2 }
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-
-                    GlassCircleButton(
-                        icon = Icons.Filled.KeyboardArrowDown,
-                        contentDescription = "Cerrar",
-                        onClick = {
-                            tick()
-                            onClose()
-                        },
-                        size = 52.dp,
-                        fill = DarkGlassFill
-                    )
-
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(horizontal = 8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            text = "NOW PLAYING",
-                            color = Color.White.copy(alpha = 0.95f),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.5.sp
-                        )
-
-                        Text(
-                            text = playback.album,
-                            color = Color.White.copy(alpha = 0.75f),
-                            fontSize = 14.sp,
-                            maxLines = 1,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                        )
+            PlayerHeaderLayer(
+                album = playback.album,
+                immersive = immersive,
+                immersiveLyrics = immersiveLyrics,
+                onBack = {
+                    tick()
+                    if (immersiveLyrics) {
+                        immersiveLyrics = false
+                    } else {
+                        onClose()
                     }
-
-                    GlassCircleButton(
-                        icon = Icons.Filled.MoreVert,
-                        contentDescription = "Más opciones",
-                        onClick = { },
-                        size = 52.dp,
-                        fill = DarkGlassFill
-                    )
                 }
+            )
+
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .onGloballyPositioned { coordinates ->
+                        compactLyricsTopPx =
+                            coordinates.positionInRoot().y.roundToInt()
+
+                        compactLyricsHeightPx = coordinates.size.height
+                    }
+            )
+                // ---- 3. Capa de controles del reproductor ----
+                PlayerControlsLayer(
+                    playback = playback,
+                    positionMs = positionMs,
+                    progress = {
+                        fractionOf(positionMs(), playback.durationMs)
+                    },
+                    qualityLabel = qualityLabel,
+                    isFavorite = isFavorite,
+                    dragFraction = dragFraction,
+                    seekColor = seekColor,
+                    waveColors = waveColors,
+                    showLyrics = showLyrics,
+                    immersive = immersive,
+                    immersiveLyrics = immersiveLyrics,
+
+                    onDragChange = { dragFraction = it },
+                    onSeek = onSeek,
+
+                    onToggleFavorite = {
+                        onToggleFavorite()
+                    },
+                    onToggleLyrics = {
+                        if (showLyrics) {
+                            immersiveLyrics = true
+                        } else {
+                            showLyrics = true
+                        }
+                    },
+                    onShowQuality = {
+                        showQuality = true
+                    },
+
+                    onTogglePlayPause = onTogglePlayPause,
+                    onNext = onNext,
+                    onPrevious = onPrevious,
+                    onToggleShuffle = onToggleShuffle,
+                    onCycleRepeat = onCycleRepeat,
+
+                    onVolumeClick = {
+                        context
+                            .getSystemService(AudioManager::class.java)
+                            ?.adjustStreamVolume(
+                                AudioManager.STREAM_MUSIC,
+                                AudioManager.ADJUST_SAME,
+                                AudioManager.FLAG_SHOW_UI
+                            )
+                    },
+
+                    onTick = {
+                        tick()
+                    }
+                )
             }
 
-            Spacer(modifier = Modifier.weight(1f))
-
-            // ---- Título, barra de progreso y controles ----
-
-            AnimatedVisibility(
-                visible = !immersive,
-                enter = fadeIn() + slideInVertically { it / 2 },
-                exit = fadeOut() + slideOutVertically { it / 2 }
-            ) {
-                Column {
-
-                    // Título, artista y botones
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 24.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-
-                        Column(
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            MarqueeTitle(text = playback.title)
-
-                            Text(
-                                text = playback.artist,
-                                color = Color.White.copy(alpha = 0.62f),
-                                fontSize = 19.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.width(12.dp))
-
-                        GlassCircleButton(
-                            icon = if (isFavorite) {
-                                Icons.Filled.Favorite
-                            } else {
-                                Icons.Filled.FavoriteBorder
-                            },
-                            contentDescription = "Favorita",
-                            onClick = {
-                                tick()
-                                onToggleFavorite()
-                            },
-                            size = 56.dp,
-                            tint = if (isFavorite) Color(0xFFFF5C7C) else Color.White
-                        )
-
-                        Spacer(modifier = Modifier.width(10.dp))
-
-                        GlassCircleButton(
-                            icon = Icons.Filled.FormatQuote,
-                            contentDescription = "Letra",
-                            onClick = {
-                                tick()
-                                showLyrics = true
-                            },
-                            size = 56.dp
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(6.dp))
-
-                    // Barra de progreso (con ondas) y tiempos
-
-                    SeekBar(
-                        progress = {
-                            fractionOf(positionMs(), playback.durationMs)
-                        },
-                        dragFraction = dragFraction,
-                        onDragChange = { dragFraction = it },
-                        onSeek = { fraction ->
-                            onSeek((fraction * playback.durationMs).toLong())
-                        },
-                        color = seekColor,
-                        waveColors = waveColors,
-                        isPlaying = playback.isPlaying,
-                        modifier = Modifier.padding(horizontal = 16.dp)
-                    )
-
-                    TimeLabels(
-                        positionMs = positionMs,
-                        durationMs = playback.durationMs,
-                        dragFraction = dragFraction,
-                        modifier = Modifier.padding(horizontal = 24.dp)
-                    )
-
-                    // Calidad de audio (toca para ver el detalle)
-
-                    if (qualityLabel != null) {
-
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        Box(
-                            modifier = Modifier.fillMaxWidth(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(DarkGlassFill)
-                                    .border(1.dp, GlassBorder, CircleShape)
-                                    .clickable {
-                                        tick()
-                                        showQuality = true
-                                    }
-                                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.GraphicEq,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(16.dp)
-                                )
-
-                                Spacer(modifier = Modifier.width(8.dp))
-
-                                Text(
-                                    text = qualityLabel,
-                                    color = Color.White,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                    contentDescription = null,
-                                    tint = Color.White.copy(alpha = 0.7f),
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(18.dp))
-
-                    // Controles principales
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 24.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-
-                        GlassCircleButton(
-                            icon = Icons.Filled.SkipPrevious,
-                            contentDescription = "Anterior",
-                            onClick = {
-                                tick()
-                                onPrevious()
-                            },
-                            size = 68.dp,
-                            iconSize = 30.dp
-                        )
-
-                        GlassPill(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(68.dp),
-                            onClick = {
-                                tick()
-                                onTogglePlayPause()
-                            }
-                        ) {
-                            Icon(
-                                imageVector = if (playback.isPlaying) {
-                                    Icons.Filled.Pause
-                                } else {
-                                    Icons.Filled.PlayArrow
-                                },
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(32.dp)
-                            )
-
-                            Spacer(modifier = Modifier.width(10.dp))
-
-                            Text(
-                                text = if (playback.isPlaying) "Pause" else "Play",
-                                color = Color.White,
-                                fontSize = 19.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-
-                        GlassCircleButton(
-                            icon = Icons.Filled.SkipNext,
-                            contentDescription = "Siguiente",
-                            onClick = {
-                                tick()
-                                onNext()
-                            },
-                            size = 68.dp,
-                            iconSize = 30.dp
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    // Aleatorio, volumen | video, repetir
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 24.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-
-                        GlassPill(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(60.dp),
-                            onClick = {
-                                tick()
-                                onToggleShuffle()
-                            }
-                        ) {
-                            IconWithDot(
-                                icon = Icons.Filled.Shuffle,
-                                contentDescription = "Aleatorio",
-                                active = playback.shuffle
-                            )
-                        }
-
-                        GlassPill(
-                            modifier = Modifier
-                                .weight(0.9f)
-                                .height(60.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight()
-                                    .clickable {
-                                        tick()
-
-                                        // Muestra el control de volumen del sistema.
-                                        context
-                                            .getSystemService(android.media.AudioManager::class.java)
-                                            ?.adjustStreamVolume(
-                                                android.media.AudioManager.STREAM_MUSIC,
-                                                android.media.AudioManager.ADJUST_SAME,
-                                                android.media.AudioManager.FLAG_SHOW_UI
-                                            )
-                                    },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.VolumeUp,
-                                    contentDescription = "Volumen",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(24.dp)
-                                )
-                            }
-
-                            Box(
-                                modifier = Modifier
-                                    .width(1.dp)
-                                    .height(24.dp)
-                                    .background(Color.White.copy(alpha = 0.25f))
-                            )
-
-                            // Cambio entre música y videoclip: todavía sin función.
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight(),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.SmartDisplay,
-                                    contentDescription = "Video",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(24.dp)
-                                )
-                            }
-                        }
-
-                        GlassPill(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(60.dp),
-                            onClick = {
-                                tick()
-                                onCycleRepeat()
-                            }
-                        ) {
-                            IconWithDot(
-                                icon = if (
-                                    playback.repeatMode == Player.REPEAT_MODE_ONE
-                                ) {
-                                    Icons.Filled.RepeatOne
-                                } else {
-                                    Icons.Filled.Repeat
-                                },
-                                contentDescription = "Repetir",
-                                active = playback.repeatMode != Player.REPEAT_MODE_OFF
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(16.dp))
-                }
-            }
-        }
-
-        // ---- Hoja de calidad de audio ----
+        // ---- OverlayLayer: letras compactas, calidad y cola ----
 
         val volumeText = remember(showQuality) { readVolumeText(context) }
 
-        GlassSheet(
-            visible = showQuality,
-            onDismiss = { showQuality = false },
-            title = "Calidad de audio",
-            subtitle = volumeText,
-            heightFraction = 0.74f
-        ) {
-            AudioQualityDetails(
-                info = qualityInfo,
-                fallbackLabel = qualityLabel
-            )
-        }
-
-        // ---- Cola de reproducción ----
-
-        GlassSheet(
-            visible = showQueue,
-            onDismiss = { showQueue = false },
-            title = "Cola de reproducción",
-            subtitle = if (queue.isEmpty()) null else "${queue.size} en la cola",
-            heightFraction = 0.80f
-        ) {
-            QueueContent(
-                queue = queue,
-                onPlayItem = {
-                    tick()
-                    onPlayQueueItem(it)
-                },
-                onRemoveItem = {
-                    tick()
-                    onRemoveQueueItem(it)
-                }
-            )
-        }
-
-        // ---- Letra ----
-
-        GlassSheet(
-            visible = showLyrics,
-            onDismiss = { showLyrics = false },
-            title = "Letra",
-            subtitle = "${playback.title} · ${playback.artist}",
-            heightFraction = 0.88f
-        ) {
-            LyricsContent(
-                state = lyricsState,
-                positionMs = positionMs,
-                onSeek = { ms ->
-                    tick()
-                    onSeek(ms)
-                },
-                onRetry = onRetryLyrics
-            )
-        }
+        OverlayLayer(
+            compactLyricsTopPx = compactLyricsTopPx,
+            compactLyricsHeight = with(density) { compactLyricsHeightPx.toDp() },
+            showLyrics = showLyrics,
+            immersiveLyrics = immersiveLyrics,
+            lyricsState = lyricsState,
+            positionMs = positionMs,
+            onSeek = { ms ->
+            tick()
+            onSeek(ms)
+             },
+            onRetryLyrics = onRetryLyrics,
+            onDismissLyrics = {
+                showLyrics = false
+                immersiveLyrics = false
+            },
+            showQuality = showQuality,
+            volumeText = volumeText,
+            qualityInfo = qualityInfo,
+            qualityLabel = qualityLabel,
+            onDismissQuality = { showQuality = false },
+            showQueue = showQueue,
+            playback = playback,
+            queue = queue,
+            onDismissQueue = { showQueue = false },
+            onPlayQueueItem = onPlayQueueItem,
+            onRemoveQueueItem = onRemoveQueueItem,
+            onPlayNextQueueItem = onPlayNextQueueItem,
+            onTick = { tick() },
+            onStrongTick = { strongTick() }
+        )
     }
 }

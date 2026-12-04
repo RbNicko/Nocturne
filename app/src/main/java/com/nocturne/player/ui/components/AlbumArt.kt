@@ -19,20 +19,14 @@ import com.nocturne.player.data.ArtworkLoader
 import com.nocturne.player.ui.theme.Accent
 import kotlinx.coroutines.delay
 
-/**
- * Devuelve la portada de una canción como imagen, o null mientras carga
- * (o si la canción no tiene). Si ya está en memoria se devuelve al instante.
- */
 @Composable
 fun rememberArtworkImage(
     artworkUri: Uri?,
     sizePx: Int,
-    // true = imagen original en alta calidad (para pantalla completa).
     fullQuality: Boolean = false
 ): ImageBitmap? {
     val context = LocalContext.current
 
-    // Si la portada ya está en memoria se usa al instante, sin parpadeo.
     val cached = remember(artworkUri, sizePx, fullQuality) {
         artworkUri
             ?.let {
@@ -51,12 +45,9 @@ fun rememberArtworkImage(
         sizePx,
         fullQuality
     ) {
-        // Al cambiar de canción se descarta la portada anterior.
         value = cached
 
         if (cached == null && artworkUri != null) {
-            // Pequeña espera: si la fila sale de pantalla enseguida (flick
-            // rápido), esta carga se cancela y nunca llega a empezar.
             delay(70)
 
             val loaded = if (fullQuality) {
@@ -80,20 +71,19 @@ fun rememberArtworkImage(
     return bitmap
 }
 
-/**
- * Muestra la portada de una canción.
- *
- * Mientras carga (o si la canción no tiene portada) se dibuja [placeholder].
- * El tamaño y la forma los define quien la use, con [modifier].
- */
 @Composable
-fun AlbumArt(
-    artworkUri: Uri?,
-    modifier: Modifier = Modifier,
-    sizePx: Int = 192,
-    placeholder: @Composable () -> Unit = {}
-) {
-    val bitmap = rememberArtworkImage(artworkUri, sizePx)
+    fun AlbumArt(
+        artworkUri: Uri?,
+        modifier: Modifier = Modifier,
+        sizePx: Int = 192,
+        fullQuality: Boolean = false,
+        placeholder: @Composable () -> Unit = {}
+    ) {
+        val bitmap = rememberArtworkImage(
+            artworkUri = artworkUri,
+            sizePx = sizePx,
+            fullQuality = fullQuality
+        )
 
     Box(
         modifier = modifier,
@@ -112,16 +102,10 @@ fun AlbumArt(
     }
 }
 
-/**
- * Varios colores característicos de la portada (lista vacía mientras se
- * calculan o si la canción no tiene portada).
- */
 @Composable
 fun rememberArtworkPalette(artworkUri: Uri?): List<Color> {
     val context = LocalContext.current
 
-    // Mientras se calcula la nueva, se conserva la anterior para que
-    // el cambio de colores sea gradual.
     val colors by produceState(
         initialValue = emptyList<Color>(),
         artworkUri
@@ -134,10 +118,6 @@ fun rememberArtworkPalette(artworkUri: Uri?): List<Color> {
     return colors
 }
 
-/**
- * Color principal de la portada. Mientras se calcula (o si no hay portada)
- * devuelve [fallback].
- */
 @Composable
 fun rememberArtworkColor(
     artworkUri: Uri?,

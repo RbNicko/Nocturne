@@ -14,6 +14,8 @@ import java.net.URL
 import java.net.URLEncoder
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.text.Normalizer
+import java.util.Locale
 import kotlin.math.abs
 
 /**
@@ -27,7 +29,11 @@ object LyricsRepository {
     private const val NEGATIVE_CACHE_MS = 7L * 24 * 60 * 60 * 1000
 
     private sealed interface Online {
-        data class Found(val lyrics: Lyrics) : Online
+        data class Found(
+            val lyrics: Lyrics,
+            val lyricsFileMetadata: LyricsFileMetadata? = null
+        ) : Online
+
         data object NotFound : Online
         data object Failed : Online
     }
@@ -43,7 +49,28 @@ object LyricsRepository {
         // 1. Caché
         val cached = readCache(cacheFile)
 
-        if (cached is CacheEntry.Hit) return@withContext cached.lyrics
+        android.util.Log.d(
+        "NocturneLyrics",
+        "LOAD track=${track.id} cache=${cached?.javaClass?.simpleName} allowOnline=$allowOnline"
+        )
+
+        if (cached is CacheEntry.Hit) {
+    cached.lyrics.synced.forEach { line ->
+        android.util.Log.d(
+            "NocturneLyrics",
+            "CACHE LINE voice=${line.voiceId} start=${line.timeMs} end=${line.endTimeMs} text=${line.text}"
+        )
+
+        line.segments.forEach { segment ->
+            android.util.Log.d(
+                "NocturneLyrics",
+                "CACHE SEG voice=${segment.voiceId} start=${segment.startMs} end=${segment.endMs} text=${segment.text}"
+            )
+        }
+    }
+
+    return@withContext cached.lyrics
+}
 
         // 2. Letra incrustada en el archivo
         val embedded = runCatching { readEmbedded(context, track) }.getOrNull()
@@ -88,60 +115,186 @@ object LyricsRepository {
         data class Miss(val savedAt: Long) : CacheEntry
     }
 
+
     private fun readCache(file: File): CacheEntry? {
         if (!file.exists()) return null
 
         return runCatching {
-            val json = JSONObject(file.readText())
+        val json = JSONObject(file.readText())
 
-            if (json.optBoolean("none", false)) {
-                CacheEntry.Miss(file.lastModified())
-            } else {
-                val array = json.optJSONArray("synced") ?: JSONArray()
+        val version = json.optInt("version", -1)
+        require(version == 4) { "Versión de caché incompatible" }
 
-                val lines = (0 until array.length()).map { index ->
-                    val item = array.getJSONObject(index)
-                    LyricLine(item.getLong("t"), item.getString("l"))
-                }
+        if (json.optBoolean("none", false)) {
+            return@runCatching CacheEntry.Miss(file.lastModified())
+        }
 
-                CacheEntry.Hit(
-                    Lyrics(
-                        synced = lines,
-                        plain = if (json.isNull("plain")) null else json.optString("plain"),
-                        source = json.optString("source", "")
+            val array = json.optJSONArray("synced") ?: JSONArray()
+
+            val voices = mutableListOf<LyricVoice>()
+            val voicesArray = json.optJSONArray("voices") ?: JSONArray()
+
+            for (index in 0 until voicesArray.length()) {
+                val item = voicesArray.optJSONObject(index) ?: continue
+
+                voices.add(
+                    LyricVoice(
+                        id = item.optString("id"),
+                        name = item.optString("name").takeIf { it.isNotBlank() },
+                        role = item.optString("role").takeIf { it.isNotBlank() }
                     )
                 )
             }
+
+            val lines = (0 until array.length()).map { index ->
+                val item = array.getJSONObject(index)
+
+                if (version == 1) {
+                    LyricLine(
+                        timeMs = item.getLong("t"),
+                        text = item.getString("l")
+                    )
+                } else {
+                    val segmentsArray =
+                        item.optJSONArray("segments") ?: JSONArray()
+
+                    val segments = (0 until segmentsArray.length()).mapNotNull {
+                        segmentIndex ->
+                        val segment = segmentsArray.optJSONObject(segmentIndex)
+                            ?: return@mapNotNull null
+
+                        val type = runCatching {
+                            LyricSegmentType.valueOf(
+                                segment.optString("type")
+                            )
+                        }.getOrNull() ?: return@mapNotNull null
+
+                        LyricSegment(
+                            startMs = segment.getLong("start"),
+                            endMs = if (
+                                segment.isNull("end") ||
+                                !segment.has("end")
+                            ) null else segment.getLong("end"),
+                            text = segment.getString("text"),
+                            voiceId = segment.optString("voice")
+                                .takeIf { it.isNotBlank() },
+                            type = type
+                        )
+                    }
+
+                    LyricLine(
+                        timeMs = item.getLong("t"),
+                        text = item.getString("l"),
+                        endTimeMs = if (
+                            item.isNull("end") ||
+                            !item.has("end")
+                        ) null else item.getLong("end"),
+                        voiceId = item.optString("voice")
+                            .takeIf { it.isNotBlank() },
+                        segments = segments
+                    )
+                }
+            }
+
+            val syncLevel = if (version == 1) {
+                if (lines.isEmpty()) LyricsSyncLevel.NONE
+                else LyricsSyncLevel.LINE
+            } else {
+                runCatching {
+                    LyricsSyncLevel.valueOf(json.optString("syncLevel"))
+                }.getOrDefault(
+                    if (lines.isEmpty()) LyricsSyncLevel.NONE
+                    else LyricsSyncLevel.LINE
+                )
+            }
+
+            val sourceFormat = if (version == 1) {
+                LyricsSourceFormat.UNKNOWN
+            } else {
+                runCatching {
+                    LyricsSourceFormat.valueOf(json.optString("sourceFormat"))
+                }.getOrDefault(LyricsSourceFormat.UNKNOWN)
+            }
+
+            CacheEntry.Hit(
+                Lyrics(
+                    synced = lines,
+                    plain = if (json.isNull("plain")) null
+                        else json.optString("plain"),
+                    source = json.optString("source", ""),
+                    syncLevel = syncLevel,
+                    voices = voices,
+                    sourceFormat = sourceFormat
+                )
+            )
         }.getOrNull()
     }
 
     private fun writeCache(file: File, lyrics: Lyrics) {
-        runCatching {
-            file.parentFile?.mkdirs()
+    runCatching {
+        file.parentFile?.mkdirs()
 
-            val array = JSONArray()
+        val voicesArray = JSONArray()
 
-            lyrics.synced.forEach { line ->
-                array.put(
+        lyrics.voices.forEach { voice ->
+            voicesArray.put(
+                JSONObject()
+                    .put("id", voice.id)
+                    .put("name", voice.name ?: JSONObject.NULL)
+                    .put("role", voice.role ?: JSONObject.NULL)
+            )
+        }
+
+        val linesArray = JSONArray()
+
+        lyrics.synced.forEach { line ->
+            val segmentsArray = JSONArray()
+
+            line.segments.forEach { segment ->
+                segmentsArray.put(
                     JSONObject()
-                        .put("t", line.timeMs)
-                        .put("l", line.text)
+                        .put("start", segment.startMs)
+                        .put("end", segment.endMs ?: JSONObject.NULL)
+                        .put("text", segment.text)
+                        .put("voice", segment.voiceId ?: JSONObject.NULL)
+                        .put("type", segment.type.name)
                 )
             }
 
-            val json = JSONObject()
-                .put("synced", array)
-                .put("plain", lyrics.plain ?: JSONObject.NULL)
-                .put("source", lyrics.source)
-
-            file.writeText(json.toString())
+            linesArray.put(
+                JSONObject()
+                    .put("t", line.timeMs)
+                    .put("l", line.text)
+                    .put("end", line.endTimeMs ?: JSONObject.NULL)
+                    .put("voice", line.voiceId ?: JSONObject.NULL)
+                    .put("segments", segmentsArray)
+            )
         }
+
+        val json = JSONObject()
+            .put("version", 4)
+            .put("syncLevel", lyrics.syncLevel.name)
+            .put("sourceFormat", lyrics.sourceFormat.name)
+            .put("synced", linesArray)
+            .put("plain", lyrics.plain ?: JSONObject.NULL)
+            .put("source", lyrics.source)
+            .put("voices", voicesArray)
+
+        file.writeText(json.toString())
     }
+}
+
 
     private fun writeMiss(file: File) {
         runCatching {
             file.parentFile?.mkdirs()
-            file.writeText(JSONObject().put("none", true).toString())
+
+            file.writeText(
+                JSONObject()
+                    .put("version", 3)
+                    .put("none", true)
+                    .toString()
+            )
         }
     }
 
@@ -191,7 +344,25 @@ object LyricsRepository {
 
         return if (LrcParser.looksSynced(content)) {
             Lyrics(
-                synced = LrcParser.parse(content),
+                synced = LrcParser.parse(content).also { parsed ->
+                parsed.forEach { line ->
+                    android.util.Log.d(
+                        "NocturneLyrics",
+                        "LINE voice=${line.voiceId} " +
+                            "start=${line.timeMs} end=${line.endTimeMs} " +
+                            "text=${line.text}"
+                    )
+
+                    line.segments.forEach { segment ->
+                        android.util.Log.d(
+                            "NocturneLyrics",
+                            "SEG voice=${segment.voiceId} " +
+                                "start=${segment.startMs} end=${segment.endMs} " +
+                                "text=${segment.text}"
+                        )
+                    }
+                }
+            },
                 plain = LrcParser.stripTimestamps(content),
                 source = "Archivo"
             )
@@ -358,82 +529,215 @@ object LyricsRepository {
     // INTERNET (LRCLIB)
     // ------------------------------------------------------------------
 
+
     private fun fetchOnline(track: AudioTrack): Online {
         return try {
             val artist = LibraryOrganizer.getMainArtist(track)
-            val seconds = (track.duration / 1000L).toInt()
+            val seconds = track.duration / 1000.0
 
             val unknownAlbum = track.album.isBlank() ||
                 track.album.contains("desconocido", ignoreCase = true)
 
-            var query = "track_name=${encode(track.title)}&artist_name=${encode(artist)}"
+            var query =
+                "track_name=${encode(track.title)}&artist_name=${encode(artist)}"
 
-            if (!unknownAlbum) query += "&album_name=${encode(track.album)}"
-            if (seconds > 0) query += "&duration=$seconds"
-
-            // Primero la búsqueda exacta.
-            httpGet("https://lrclib.net/api/get?$query")?.let { body ->
-                parseOnline(JSONObject(body))?.let { return Online.Found(it) }
+            if (!unknownAlbum) {
+                query += "&album_name=${encode(track.album)}"
             }
 
-            // Si no, una búsqueda más flexible.
+            if (seconds > 0) {
+                query += "&duration=${seconds.toInt()}"
+            }
+
+            // 1. Primero intentamos la búsqueda exacta.
+            httpGet("https://lrclib.net/api/get?$query")?.let { body ->
+                val candidate = JSONObject(body)
+
+                if (matchesTrack(track, candidate)) {
+                    parseOnline(candidate)?.let { return it }
+                }
+            }
+
+            // 2. Si no hay coincidencia fiable, buscamos alternativas.
             val searchBody = httpGet(
                 "https://lrclib.net/api/search?track_name=${encode(track.title)}" +
                     "&artist_name=${encode(artist)}"
             ) ?: return Online.NotFound
 
             val results = JSONArray(searchBody)
-
-            var best: JSONObject? = null
+            val validCandidates = mutableListOf<Online.Found>()
 
             for (index in 0 until results.length()) {
                 val item = results.optJSONObject(index) ?: continue
-                val duration = item.optDouble("duration", -1.0)
 
-                if (seconds > 0 && duration > 0 && abs(duration - seconds) <= 3.0) {
-                    best = item
-                    break
-                }
+                // Nunca procesamos letras de una grabación no verificada.
+                if (!matchesTrack(track, item)) continue
 
-                if (best == null) best = item
+                parseOnline(item)?.let { validCandidates.add(it) }
             }
 
-            val lyrics = best?.let { parseOnline(it) }
-
-            if (lyrics != null) Online.Found(lyrics) else Online.NotFound
+            // La identidad ya fue comprobada. Ahora sí priorizamos
+            // la sincronización: sílabas > palabras > líneas > texto.
+            validCandidates.maxByOrNull {
+                it.lyrics.syncLevel.ordinal
+            } ?: Online.NotFound
 
         } catch (e: Exception) {
             Online.Failed
         }
     }
 
-    private fun parseOnline(json: JSONObject): Lyrics? {
-        if (json.optBoolean("instrumental", false)) {
-            return Lyrics(emptyList(), "♪ Instrumental ♪", "LRCLIB")
+    private fun matchesTrack(
+        track: AudioTrack,
+        candidate: JSONObject
+    ): Boolean {
+
+        // Lyricsfile puede aportar metadatos adicionales.
+        val lyricsFile = candidate.optString("lyricsfile")
+            .takeIf { it.isNotBlank() && it != "null" }
+
+        val document = lyricsFile?.let {
+            LyricsFileParser.parse(it)
         }
 
-        val synced = if (json.isNull("syncedLyrics")) {
-            null
-        } else {
-            json.optString("syncedLyrics").takeIf { it.isNotBlank() }
+        val candidateTitle = candidate.optString("trackName")
+            .takeIf { it.isNotBlank() }
+            ?: document?.metadata?.title
+            ?: return false
+
+        val candidateArtist = candidate.optString("artistName")
+            .takeIf { it.isNotBlank() }
+            ?: document?.metadata?.artist
+            ?: return false
+
+        // El título debe coincidir después de normalizar
+        // mayúsculas, acentos y puntuación.
+        if (normalizeIdentity(candidateTitle) !=
+            normalizeIdentity(track.title)
+        ) {
+            return false
         }
 
-        val plain = if (json.isNull("plainLyrics")) {
-            null
-        } else {
-            json.optString("plainLyrics").takeIf { it.isNotBlank() }
+        // Comparamos el artista principal, sin confundir
+        // diferencias de puntuación en colaboraciones.
+        if (normalizeArtist(candidateArtist) !=
+            normalizeArtist(LibraryOrganizer.getMainArtist(track))
+        ) {
+            return false
         }
 
-        val lines = synced?.let { LrcParser.parse(it) }.orEmpty()
+        // Sin duración verificable no podemos confirmar
+        // suficientemente que sea la misma grabación.
+        if (track.duration <= 0L) return false
 
-        if (lines.isEmpty() && plain == null) return null
+        val candidateDuration = candidate.optDouble("duration", -1.0)
+            .takeIf { it.isFinite() && it > 0.0 }
+            ?: document?.metadata?.durationMs?.let {
+                it / 1000.0
+            }
+            ?: return false
 
-        return Lyrics(
-            synced = lines,
-            plain = plain ?: synced?.let { LrcParser.stripTimestamps(it) },
-            source = "LRCLIB"
-        )
+        val localDuration = track.duration / 1000.0
+
+        // Toleramos pequeñas diferencias de redondeo,
+        // pero no duraciones claramente distintas.
+        if (abs(candidateDuration - localDuration) > 3.0) {
+            return false
+        }
+
+        return true
     }
+
+    private fun normalizeIdentity(value: String): String {
+        val normalized = Normalizer.normalize(
+            value,
+            Normalizer.Form.NFD
+        )
+
+        return normalized
+            .replace(Regex("\\p{Mn}+"), "")
+            .lowercase(Locale.ROOT)
+            .replace(Regex("[^a-z0-9]"), "")
+    }
+
+    private fun normalizeArtist(value: String): String {
+        // Eliminamos únicamente los créditos de invitados.
+        // No eliminamos nombres de versiones ni otros términos.
+        val mainArtist = value.replace(
+            Regex(
+                "(?i)\\s+(?:feat\\.?|ft\\.?|featuring)\\s+.*$"
+            ),
+            ""
+        )
+
+        return normalizeIdentity(mainArtist)
+    }
+
+
+        private fun parseOnline(json: JSONObject): Online.Found? {
+
+            // 1. Lyricsfile: formato más completo, con sincronización por palabra.
+            val lyricsFile = json.optString("lyricsfile")
+                .takeIf { it.isNotBlank() && it != "null" }
+
+            if (lyricsFile != null) {
+                val document = LyricsFileParser.parse(lyricsFile)
+
+                if (document != null) {
+                    return Online.Found(
+                        lyrics = document.lyrics,
+                        lyricsFileMetadata = document.metadata
+                    )
+                }
+            }
+
+            // 2. Letra instrumental.
+            if (json.optBoolean("instrumental", false)) {
+                return Online.Found(
+                    Lyrics(
+                        synced = emptyList(),
+                        plain = "♪ Instrumental ♪",
+                        source = "LRCLIB",
+                        syncLevel = LyricsSyncLevel.NONE,
+                        sourceFormat = LyricsSourceFormat.PLAIN
+                    )
+                )
+            }
+
+            // 3. LRC tradicional.
+            val synced = json.optString("syncedLyrics")
+                .takeIf { it.isNotBlank() && it != "null" }
+
+            // 4. Texto sin sincronización.
+            val plain = json.optString("plainLyrics")
+                .takeIf { it.isNotBlank() && it != "null" }
+
+            val lines = synced?.let {
+                LrcParser.parse(it)
+            }.orEmpty()
+
+            if (lines.isEmpty() && plain == null) return null
+
+            val lyrics = Lyrics(
+                synced = lines,
+                plain = plain ?: synced?.let {
+                    LrcParser.stripTimestamps(it)
+                },
+                source = "LRCLIB",
+                syncLevel = if (lines.isNotEmpty()) {
+                    LyricsSyncLevel.LINE
+                } else {
+                    LyricsSyncLevel.NONE
+                },
+                sourceFormat = if (lines.isNotEmpty()) {
+                    LyricsSourceFormat.LRC
+                } else {
+                    LyricsSourceFormat.PLAIN
+                }
+            )
+
+            return Online.Found(lyrics)
+        }
 
     // Devuelve el contenido si la respuesta es 200 y null si no existe (404).
     // Cualquier otro problema lanza una excepción (fallo de red o del servidor).

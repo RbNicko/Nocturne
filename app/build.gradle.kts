@@ -69,4 +69,7 @@ dependencies {
 
     // Color dominante de las portadas
     implementation("androidx.palette:palette:1.0.0")
+
+    // Parser YAML 1.2 para letras LRCLIB (Lyricsfile)
+    implementation("org.snakeyaml:snakeyaml-engine:3.2")
 }

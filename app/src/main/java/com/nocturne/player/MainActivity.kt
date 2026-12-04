@@ -176,7 +176,7 @@ fun NocturneApp(vm: NocturneViewModel) {
                         isFavorite = favoriteAlbums.any {
                             it.itemId == vm.albumFavoriteId(selectedAlbum)
                         },
-                        modifier = Modifier.statusBarsPadding()
+                        modifier = Modifier
                     )
 
                 } else if (selectedArtist != null && vm.showArtistSongs) {
@@ -328,6 +328,7 @@ fun NocturneApp(vm: NocturneViewModel) {
                         queue = queue,
                         onPlayQueueItem = { vm.playQueueItem(it) },
                         onRemoveQueueItem = { vm.removeQueueItem(it) },
+                        onPlayNextQueueItem = { vm.moveQueueItemNext(it) },
                         lyricsState = vm.lyricsState,
                         onRequestLyrics = { vm.loadLyrics() },
                         onRetryLyrics = { vm.retryLyrics() }
