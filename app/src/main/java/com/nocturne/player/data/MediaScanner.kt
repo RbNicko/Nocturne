@@ -175,6 +175,32 @@ suspend fun loadAudioTracks(
                 id
             )
 
+           val embeddedMetadata = runCatching {
+               val retriever = android.media.MediaMetadataRetriever()
+               try {
+                   retriever.setDataSource(context, contentUri)
+                   val genre = retriever
+                       .extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_GENRE)
+                       ?.trim()
+                       ?.takeIf { it.isNotEmpty() }
+                   val embeddedYear = retriever
+                       .extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_YEAR)
+                       ?.trim()
+                       ?.substringBefore('-')
+                       ?.toIntOrNull()
+                       ?.takeIf { it > 0 }
+                       ?: retriever
+                           .extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DATE)
+                           ?.trim()
+                           ?.take(4)
+                           ?.toIntOrNull()
+                           ?.takeIf { it > 0 }
+                   genre to embeddedYear
+               } finally {
+                   retriever.release()
+               }
+           }.getOrNull()
+
             tracks.add(
                 AudioTrack(
                     id = id,
@@ -184,7 +210,8 @@ suspend fun loadAudioTracks(
                     duration = duration,
                     uri = contentUri,
                     albumArtist = albumArtist,
-                    year = year,
+                   genre = embeddedMetadata?.first,
+                   year = year ?: embeddedMetadata?.second,
                     composer = composer,
                     trackNumber = trackNumber,
                     discNumber = discNumber,

@@ -1,25 +1,39 @@
 package com.nocturne.player.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.graphics.Brush
 import com.nocturne.player.data.ArtistInfo
+import com.nocturne.player.data.AlbumInfo
 import com.nocturne.player.data.AudioTrack
 import com.nocturne.player.data.LibraryOrganizer
+import com.nocturne.player.ui.components.AlbumArt
 import com.nocturne.player.ui.components.SongItem
 import com.nocturne.player.ui.theme.*
 
@@ -27,8 +41,14 @@ import com.nocturne.player.ui.theme.*
 fun ArtistDetailScreen(
     artist: ArtistInfo,
     tracks: List<AudioTrack>,
+    listState: LazyListState,
+    albums: List<AlbumInfo>,
     onBack: () -> Unit,
     onViewMore: () -> Unit,
+    onTrackClick: (List<AudioTrack>, Int) -> Unit,
+    isTrackFavorite: (AudioTrack) -> Boolean,
+    onTrackFavoriteClick: (AudioTrack) -> Unit,
+    onAlbumClick: (AlbumInfo) -> Unit,
     modifier: Modifier = Modifier
 ) {
 
@@ -39,7 +59,17 @@ fun ArtistDetailScreen(
         }
     }
 
+   val artistAlbums = remember(albums, artist) {
+       artist.albums.mapNotNull { albumTitle ->
+           albums.firstOrNull { album ->
+               album.title.equals(albumTitle, ignoreCase = true) &&
+                   album.artist.equals(artist.name, ignoreCase = true)
+           }
+       }
+   }
+
     LazyColumn(
+        state = listState,
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 32.dp)
     ) {
@@ -157,12 +187,16 @@ fun ArtistDetailScreen(
                         fontSize = 13.sp
                     )
                 } else {
-                    artistTracks.take(10).forEach { track ->
+                   artistTracks.take(10).forEachIndexed { index, track ->
                         SongItem(
                             title = track.title,
                             artist = track.artist,
-                            symbol = "♫",
-                            format = track.audioFormat
+                           symbol = track.title.take(1).uppercase().ifBlank { "♪" },
+                           artworkUri = track.uri,
+                           onClick = { onTrackClick(artistTracks, index) },
+                           format = track.audioFormat,
+                           isFavorite = isTrackFavorite(track),
+                           onFavoriteClick = { onTrackFavoriteClick(track) }
                         )
                     }
                 }
@@ -198,7 +232,7 @@ fun ArtistDetailScreen(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                if (artist.albums.isEmpty()) {
+               if (artistAlbums.isEmpty()) {
 
                     Text(
                         text = "Todavía no hay álbumes disponibles.",
@@ -208,17 +242,49 @@ fun ArtistDetailScreen(
 
                 } else {
 
-                    artist.albums.forEach { album ->
+                   LazyRow(
+                       horizontalArrangement = Arrangement.spacedBy(14.dp),
+                       contentPadding = PaddingValues(end = 8.dp)
+                   ) {
+                       items(
+                           items = artistAlbums,
+                           key = { album -> "${album.artist}:${album.title}" }
+                       ) { album ->
+                           Column(
+                               modifier = Modifier
+                                   .width(132.dp)
+                                   .clickable { onAlbumClick(album) },
+                               horizontalAlignment = Alignment.CenterHorizontally
+                           ) {
+                               Box(
+                                   modifier = Modifier
+                                       .fillMaxWidth()
+                                       .aspectRatio(1f)
+                                       .clip(RoundedCornerShape(16.dp))
+                                       .background(SurfaceDark)
+                               ) {
+                                   AlbumArt(
+                                       artworkUri = album.tracks.firstOrNull()?.uri,
+                                       modifier = Modifier.fillMaxSize(),
+                                       placeholder = {
+                                           Text(
+                                               text = album.title.firstOrNull()?.uppercase() ?: "?",
+                                               color = Accent,
+                                               fontSize = 32.sp,
+                                               fontWeight = FontWeight.Bold
+                                           )
+                                       }
+                                   )
+                               }
 
-                        Text(
-                            text = album,
-                            color = TextPrimary,
-                            fontSize = 15.sp,
-                            modifier = Modifier.padding(
-                                vertical = 10.dp
-                            )
-                        )
-                    }
+                               Spacer(modifier = Modifier.height(8.dp))
+                               AlbumTitleMarquee(
+                                   title = album.title,
+                                   modifier = Modifier.fillMaxWidth()
+                               )
+                           }
+                       }
+                   }
                 }
 
                 // COLABORACIONES

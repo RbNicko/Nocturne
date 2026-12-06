@@ -5,6 +5,7 @@ import android.net.Uri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -19,6 +20,7 @@ class AudioRepository(
     private val favoriteDao = database.favoriteDao()
     private val playStatsDao = database.playStatsDao()
     private val dailyPlayStatsDao = database.dailyPlayStatsDao()
+    private val playbackEventDao = database.playbackEventDao()
 
     private fun AudioEntity.toAudioTrack(): AudioTrack =
         AudioTrack(
@@ -67,6 +69,21 @@ class AudioRepository(
     suspend fun getSavedTracks(): List<AudioTrack> =
         withContext(Dispatchers.IO) {
             audioDao.getAllTracks().map { it.toAudioTrack() }
+        }
+
+    fun observeRecentTracks(): Flow<List<AudioTrack>> =
+        playStatsDao.observeRecentTracks().map { stats ->
+            if (stats.isEmpty()) {
+                emptyList()
+            } else {
+                val tracksById = audioDao
+                    .getTracksByIds(stats.map { it.trackId })
+                    .associateBy { it.id }
+
+                stats.mapNotNull { stat ->
+                    tracksById[stat.trackId]?.toAudioTrack()
+                }
+            }
         }
 
     // TOP 15 de todos los tiempos
@@ -255,7 +272,57 @@ suspend fun registerPlay(trackId: Long) =
             trackId = trackId,
             date = currentDate
         )
+
+        playbackEventDao.insert(PlaybackEventEntity(playedAt = currentTime))
     
+        }
+
+    suspend fun getPlaybackTimeDistribution(period: Int): List<Int> =
+        withContext(Dispatchers.IO) {
+            val start = Calendar.getInstance().apply {
+                set(Calendar.HOUR_OF_DAY, 0)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }
+            val end = start.clone() as Calendar
+
+            val bucketCount: Int
+            val counts = when (period) {
+                0 -> {
+                    end.add(Calendar.DAY_OF_YEAR, 1)
+                    bucketCount = 24
+                    playbackEventDao.getHourlyCounts(start.timeInMillis, end.timeInMillis)
+                }
+                1 -> {
+                    val daysSinceMonday = (start.get(Calendar.DAY_OF_WEEK) + 5) % 7
+                    start.add(Calendar.DAY_OF_YEAR, -daysSinceMonday)
+                    end.timeInMillis = start.timeInMillis
+                    end.add(Calendar.DAY_OF_YEAR, 7)
+                    bucketCount = 7
+                    playbackEventDao.getWeekdayCounts(start.timeInMillis, end.timeInMillis)
+                }
+                2 -> {
+                    start.set(Calendar.DAY_OF_MONTH, 1)
+                    end.timeInMillis = start.timeInMillis
+                    end.add(Calendar.MONTH, 1)
+                    bucketCount = 5
+                    playbackEventDao.getWeekOfMonthCounts(start.timeInMillis, end.timeInMillis)
+                }
+                else -> {
+                    start.set(Calendar.DAY_OF_YEAR, 1)
+                    end.timeInMillis = start.timeInMillis
+                    end.add(Calendar.YEAR, 1)
+                    bucketCount = 12
+                    playbackEventDao.getMonthCounts(start.timeInMillis, end.timeInMillis)
+                }
+            }
+
+            val result = IntArray(bucketCount)
+            counts.forEach { row ->
+                if (row.bucket in result.indices) result[row.bucket] = row.playCount
+            }
+            result.toList()
         }
 
     suspend fun scanAndSaveTracks(

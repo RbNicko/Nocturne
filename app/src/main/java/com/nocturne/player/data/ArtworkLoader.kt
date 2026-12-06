@@ -17,9 +17,13 @@ import java.util.concurrent.ConcurrentHashMap
 
 object ArtworkLoader {
 
-    private val bitmapCache = object : LruCache<String, Bitmap>(
-        (Runtime.getRuntime().maxMemory() / 1024 / 8).toInt()
-    ) {
+   // Mantiene más portadas de Home durante la sesión sin reservar un tamaño
+   // fijo que pueda superar el heap disponible en dispositivos modestos.
+   private val bitmapCache = object : LruCache<String, Bitmap>(
+       (Runtime.getRuntime().maxMemory() / 1024 / 6)
+           .coerceAtMost(48L * 1024L)
+           .toInt()
+   ) {
         override fun sizeOf(key: String, value: Bitmap): Int =
             value.allocationByteCount / 1024
     }

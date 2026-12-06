@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.FormatQuote
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -39,8 +40,14 @@ import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.SmartDisplay
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.Icon
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.Player
 import com.nocturne.player.PlaybackUiState
+import com.nocturne.player.ui.theme.Accent
 
 
 @Composable
@@ -58,9 +66,15 @@ internal fun PlayerHeaderLayer(
     album: String,
     immersive: Boolean,
     immersiveLyrics: Boolean,
+    videoMode: Boolean,
+    videoAssigned: Boolean,
+    onSelectVideo: () -> Unit,
+    onOpenVideoOffset: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var optionsExpanded by remember { mutableStateOf(false) }
+
     AnimatedVisibility(
         visible = !immersive,
         modifier = modifier,
@@ -128,13 +142,54 @@ internal fun PlayerHeaderLayer(
                 contentAlignment = Alignment.Center
             ) {
                 if (!immersiveLyrics) {
-                    GlassCircleButton(
-                        icon = Icons.Filled.MoreVert,
-                        contentDescription = "Más opciones",
-                        onClick = { },
-                        size = 52.dp,
-                        fill = DarkGlassFill
-                    )
+                    Box {
+                        GlassCircleButton(
+                            icon = Icons.Filled.MoreVert,
+                            contentDescription = "Más opciones",
+                            onClick = { optionsExpanded = true },
+                            size = 52.dp,
+                            fill = DarkGlassFill
+                        )
+
+                        DropdownMenu(
+                            expanded = optionsExpanded,
+                            onDismissRequest = { optionsExpanded = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("Ir a artista") },
+                                enabled = false,
+                                onClick = {}
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Ir a álbum") },
+                                enabled = false,
+                                onClick = {}
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Información de la canción") },
+                                enabled = false,
+                                onClick = {}
+                            )
+                            if (videoMode) {
+                                DropdownMenuItem(
+                                    text = { Text("Fuente") },
+                                    onClick = {
+                                        optionsExpanded = false
+                                        onSelectVideo()
+                                    }
+                                )
+                                if (videoAssigned) {
+                                    DropdownMenuItem(
+                                        text = { Text("Offset") },
+                                        onClick = {
+                                            optionsExpanded = false
+                                            onOpenVideoOffset()
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -153,12 +208,16 @@ internal fun PlayerControlsLayer(
     seekColor: Color,
     waveColors: List<Color>,
     showLyrics: Boolean,
+    videoMode: Boolean,
+    showMiniLyricsPreview: Boolean,
+    lyricsState: com.nocturne.player.data.LyricsUiState,
     immersive: Boolean,
     immersiveLyrics: Boolean,
     onDragChange: (Float?) -> Unit,
     onSeek: (Long) -> Unit,
     onToggleFavorite: () -> Unit,
     onToggleLyrics: () -> Unit,
+    onExitLyrics: () -> Unit,
     onShowQuality: () -> Unit,
     onTogglePlayPause: () -> Unit,
     onNext: () -> Unit,
@@ -166,6 +225,7 @@ internal fun PlayerControlsLayer(
     onToggleShuffle: () -> Unit,
     onCycleRepeat: () -> Unit,
     onVolumeClick: () -> Unit,
+    onToggleVideoMode: () -> Unit,
     onTick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -187,6 +247,13 @@ internal fun PlayerControlsLayer(
                 Column(
                     modifier = Modifier.weight(1f)
                 ) {
+                    MiniLyricsPreview(
+                        lyricsState = lyricsState,
+                        positionMs = positionMs(),
+                        visible = !showLyrics && showMiniLyricsPreview,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
                     MarqueeTitle(text = playback.title)
 
                     Text(
@@ -201,11 +268,14 @@ internal fun PlayerControlsLayer(
 
                 Spacer(modifier = Modifier.width(12.dp))
 
-                if (showLyrics) {
-                    GlassCircleButton(
-                        icon = Icons.Filled.MoreVert,
-                        contentDescription = "MÃ¡s opciones",
-                        onClick = { },
+               if (showLyrics) {
+                   GlassCircleButton(
+                       icon = Icons.Filled.FormatQuote,
+                       contentDescription = "Volver a la portada",
+                       onClick = {
+                           onTick()
+                           onExitLyrics()
+                       },
                         size = 48.dp,
                         fill = DarkGlassFill
                     )
@@ -234,12 +304,12 @@ internal fun PlayerControlsLayer(
 
                 GlassCircleButton(
                     icon = if (showLyrics) {
-                        Icons.Filled.KeyboardArrowDown
+                       Icons.Filled.Fullscreen
                     } else {
                         Icons.Filled.FormatQuote
                     },
                     contentDescription = if (showLyrics) {
-                        "Salir de letras"
+                       "Letras a pantalla completa"
                     } else {
                         "Letra"
                     },
@@ -442,13 +512,17 @@ internal fun PlayerControlsLayer(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .fillMaxHeight(),
+                            .fillMaxHeight()
+                            .clickable {
+                                onTick()
+                                onToggleVideoMode()
+                            },
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Filled.SmartDisplay,
                             contentDescription = "Video",
-                            tint = Color.White,
+                            tint = if (videoMode) Accent else Color.White,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -481,5 +555,3 @@ internal fun PlayerControlsLayer(
         }
     }
 }
-
-

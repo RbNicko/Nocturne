@@ -5,12 +5,16 @@ import android.app.Application
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
+import android.os.StatFs
 import android.provider.DocumentsContract
+import android.provider.OpenableColumns
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.nocturne.player.data.AlbumInfo
@@ -24,6 +28,8 @@ import com.nocturne.player.data.LyricsRepository
 import com.nocturne.player.data.LyricsUiState
 import com.nocturne.player.data.RankedTrack
 import com.nocturne.player.data.SettingsStore
+import com.nocturne.player.ui.theme.updateAccentColor
+import com.nocturne.player.ui.theme.updateSecondaryAccentColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.SharingStarted
@@ -33,6 +39,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 
 /**
  * Concentra el estado y la lógica de la app.
@@ -118,6 +125,12 @@ class NocturneViewModel(application: Application) : AndroidViewModel(application
     var topTracks by mutableStateOf<List<RankedTrack>>(emptyList())
         private set
 
+    var selectedPlaybackPeriod by mutableIntStateOf(0)
+        private set
+
+    var playbackTimeDistribution by mutableStateOf(List(24) { 0 })
+        private set
+
     var isTopLoading by mutableStateOf(false)
         private set
 
@@ -125,6 +138,14 @@ class NocturneViewModel(application: Application) : AndroidViewModel(application
 
     // Se pidió un nuevo escaneo mientras ya había uno en curso.
     private var rescanRequested = false
+
+    val recentTracks: StateFlow<List<AudioTrack>> =
+        repository.observeRecentTracks()
+            .stateIn(
+                viewModelScope,
+                SharingStarted.WhileSubscribed(5_000),
+                emptyList()
+            )
 
     val favoriteTracks: StateFlow<List<FavoriteEntity>> =
         repository.observeFavoritesByType("track")
@@ -171,6 +192,24 @@ class NocturneViewModel(application: Application) : AndroidViewModel(application
     var onlineLyricsEnabled by mutableStateOf(settingsStore.isOnlineLyricsEnabled())
         private set
 
+    var miniLyricsPreviewEnabled by mutableStateOf(settingsStore.isMiniLyricsPreviewEnabled())
+        private set
+
+    var accentColorArgb by mutableIntStateOf(settingsStore.getAccentColorArgb())
+        private set
+
+    var secondaryAccentColorArgb by mutableIntStateOf(settingsStore.getSecondaryAccentColorArgb())
+        private set
+
+    var musicLibrarySizeBytes by mutableLongStateOf(0L)
+        private set
+
+    var appCacheSizeBytes by mutableLongStateOf(0L)
+        private set
+
+    var totalDeviceStorageBytes by mutableLongStateOf(0L)
+        private set
+
     private var lyricsJob: Job? = null
     private var lyricsForId: String? = null
 
@@ -184,14 +223,24 @@ class NocturneViewModel(application: Application) : AndroidViewModel(application
     // ------------------------------------------------------------------
 
     init {
+        updateAccentColor(Color(accentColorArgb))
+        updateSecondaryAccentColor(Color(secondaryAccentColorArgb))
         // La biblioteca se carga al abrir la app (ya no al tocar la pestaña),
         // así está lista cuando el usuario llega a ella.
         loadLibraryIfNeeded()
         loadTopTracks()
+        loadPlaybackTimeDistribution()
 
         viewModelScope.launch {
+            var chartMediaId: String? = null
             playbackController.state.collectLatest { state ->
                 positionMs = playbackController.currentPosition()
+
+                if (state.mediaId != chartMediaId) {
+                    chartMediaId = state.mediaId
+                    delay(500)
+                    loadPlaybackTimeDistribution()
+                }
 
                 if (state.isPlaying) {
                     while (true) {
@@ -343,6 +392,21 @@ class NocturneViewModel(application: Application) : AndroidViewModel(application
         loadTopTracks()
     }
 
+    fun selectPlaybackPeriod(period: Int) {
+        selectedPlaybackPeriod = period.coerceIn(0, 3)
+        loadPlaybackTimeDistribution()
+    }
+
+    fun loadPlaybackTimeDistribution() {
+        val period = selectedPlaybackPeriod
+        viewModelScope.launch {
+            val distribution = repository.getPlaybackTimeDistribution(period)
+            if (period == selectedPlaybackPeriod) {
+                playbackTimeDistribution = distribution
+            }
+        }
+    }
+
     // ------------------------------------------------------------------
     // NAVEGACIÓN
     // ------------------------------------------------------------------
@@ -362,6 +426,7 @@ class NocturneViewModel(application: Application) : AndroidViewModel(application
         // mientras se escucha música).
         if (index == 0) {
             loadTopTracks()
+            loadPlaybackTimeDistribution()
         }
     }
 
@@ -618,6 +683,60 @@ class NocturneViewModel(application: Application) : AndroidViewModel(application
 
         // La próxima vez que se abra la letra se vuelve a buscar.
         lyricsForId = null
+    }
+
+    fun updateMiniLyricsPreviewEnabled(enabled: Boolean) {
+        settingsStore.updateMiniLyricsPreviewEnabled(enabled)
+        miniLyricsPreviewEnabled = enabled
+    }
+
+    fun updateAccentColorPreference(colorArgb: Int) {
+        settingsStore.setAccentColorArgb(colorArgb)
+        accentColorArgb = colorArgb
+        updateAccentColor(Color(colorArgb))
+    }
+
+    fun updateSecondaryAccentColorPreference(colorArgb: Int) {
+        settingsStore.setSecondaryAccentColorArgb(colorArgb)
+        secondaryAccentColorArgb = colorArgb
+        updateSecondaryAccentColor(Color(colorArgb))
+    }
+
+    fun refreshStorageUsage() {
+        val tracksSnapshot = tracks
+        viewModelScope.launch {
+            val (libraryBytes, cacheBytes, deviceBytes) = withContext(Dispatchers.IO) {
+                val resolver = getApplication<Application>().contentResolver
+                val librarySize = tracksSnapshot.sumOf { track ->
+                    runCatching {
+                        resolver.query(
+                            track.uri,
+                            arrayOf(OpenableColumns.SIZE),
+                            null,
+                            null,
+                            null
+                        )?.use { cursor ->
+                            if (cursor.moveToFirst()) cursor.getLong(0).coerceAtLeast(0L) else 0L
+                        } ?: 0L
+                    }.getOrDefault(0L)
+                }
+
+                val appContext = getApplication<Application>().applicationContext
+                val diskCacheSize = directorySize(appContext.cacheDir) +
+                    (appContext.externalCacheDir?.let(::directorySize) ?: 0L)
+                val deviceSize = StatFs(Environment.getDataDirectory().path).totalBytes
+                Triple(librarySize, diskCacheSize, deviceSize)
+            }
+
+            musicLibrarySizeBytes = libraryBytes
+            appCacheSizeBytes = cacheBytes
+            totalDeviceStorageBytes = deviceBytes
+        }
+    }
+
+    private fun directorySize(directory: File): Long {
+        if (directory.isFile) return directory.length().coerceAtLeast(0L)
+        return directory.listFiles()?.sumOf(::directorySize) ?: 0L
     }
 
     fun openPlayer() {

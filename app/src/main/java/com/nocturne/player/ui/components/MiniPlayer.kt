@@ -34,10 +34,13 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
+import kotlin.math.cos
+import kotlin.math.sin
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -104,9 +107,30 @@ fun NowPlayingOrb(
     modifier: Modifier = Modifier
 ) {
     val ringColor = rememberArtworkColor(artworkUri)
+    var pulse by remember { mutableFloatStateOf(0f) }
+
+    LaunchedEffect(isPlaying) {
+        if (!isPlaying) {
+            pulse = 0f
+            return@LaunchedEffect
+        }
+
+        var cycleStartNanos = 0L
+        val cycleDurationNanos = 2_400_000_000L
+        while (true) {
+            withFrameNanos { frameNanos ->
+                if (cycleStartNanos == 0L) cycleStartNanos = frameNanos
+                val phase = ((frameNanos - cycleStartNanos) % cycleDurationNanos)
+                    .toFloat() / cycleDurationNanos
+                val risingAndFalling = if (phase < 0.5f) phase * 2f else (1f - phase) * 2f
+                pulse = risingAndFalling * risingAndFalling * (3f - 2f * risingAndFalling)
+            }
+        }
+    }
 
     Box(
         modifier = modifier
+            .graphicsLayer { clip = false }
             .drawBehind {
                 val stroke = 3.dp.toPx()
                 val inset = stroke / 2f
@@ -126,17 +150,54 @@ fun NowPlayingOrb(
                     style = Stroke(width = stroke)
                 )
 
-                // Parte ya reproducida. Se lee progress() aquí dentro
-                // para redibujar solo el contorno, sin recomponer.
+               val progressFraction = progress().coerceIn(0f, 1f)
+
+               // Halo suave que respira con la reproducción.
+               drawArc(
+                   color = ringColor.copy(alpha = 0.10f + pulse * 0.18f),
+                   startAngle = -90f,
+                   sweepAngle = 360f * progressFraction,
+                   useCenter = false,
+                   topLeft = Offset(inset, inset),
+                   size = arcSize,
+                   style = Stroke(width = stroke + pulse * 2.dp.toPx(), cap = StrokeCap.Round)
+               )
+
+               // Parte ya reproducida; el avance se consulta durante el dibujo.
                 drawArc(
                     color = ringColor,
                     startAngle = -90f,
-                    sweepAngle = 360f * progress().coerceIn(0f, 1f),
+                   sweepAngle = 360f * progressFraction,
                     useCenter = false,
                     topLeft = Offset(inset, inset),
                     size = arcSize,
                     style = Stroke(width = stroke, cap = StrokeCap.Round)
                 )
+
+               val angleRadians = Math.toRadians((-90f + 360f * progressFraction).toDouble())
+               val ringRadius = arcSize.width / 2f
+               val sparkCenter = Offset(
+                   x = size.width / 2f + cos(angleRadians).toFloat() * ringRadius,
+                   y = size.height / 2f + sin(angleRadians).toFloat() * ringRadius
+               )
+               val sparkRadius = stroke * (0.62f + pulse * 0.18f)
+
+               // Halo concentrado y núcleo brillante en la punta del progreso.
+               drawCircle(
+                   color = ringColor.copy(alpha = 0.34f + pulse * 0.3f),
+                   radius = sparkRadius * (2.1f + pulse * 0.45f),
+                   center = sparkCenter
+               )
+               drawCircle(
+                   color = ringColor,
+                   radius = sparkRadius,
+                   center = sparkCenter
+               )
+               drawCircle(
+                   color = Color.White.copy(alpha = 0.88f + pulse * 0.12f),
+                   radius = sparkRadius * 0.48f,
+                   center = sparkCenter
+               )
             }
             .padding(6.dp),
         contentAlignment = Alignment.Center
@@ -163,9 +224,7 @@ fun MiniPlayerBar(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .shadow(elevation = 12.dp, shape = CircleShape)
-            .clip(CircleShape)
-            .background(SurfaceDark)
+           .liquidGlassSurface(CircleShape)
             .clickable(onClick = onClick)
             .padding(
                 start = 6.dp,

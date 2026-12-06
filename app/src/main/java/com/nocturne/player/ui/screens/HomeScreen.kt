@@ -1,5 +1,6 @@
 package com.nocturne.player.ui.screens
 
+import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -18,15 +19,26 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nocturne.player.data.RankedTrack
+import com.nocturne.player.data.AlbumInfo
+import com.nocturne.player.data.ArtistInfo
 import com.nocturne.player.ui.theme.*
 import java.util.Calendar
 
 @Composable
 fun HomeScreen(
     topTracks: List<RankedTrack>,
+    recentTracks: List<com.nocturne.player.data.AudioTrack>,
+    onRecentTrackClick: (List<com.nocturne.player.data.AudioTrack>, Int) -> Unit,
+    albums: List<AlbumInfo>,
+    artists: List<ArtistInfo>,
+    onAlbumClick: (AlbumInfo) -> Unit,
+    onArtistClick: (ArtistInfo) -> Unit,
     selectedTopPeriod: Int,
     onTopPeriodChange: (Int) -> Unit,
     isTopLoading: Boolean,
+    selectedPlaybackPeriod: Int,
+    playbackTimeDistribution: List<Int>,
+    onPlaybackPeriodChange: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
 
@@ -51,7 +63,7 @@ fun HomeScreen(
         modifier = modifier
             .fillMaxSize()
             .padding(horizontal = 22.dp),
-        contentPadding = PaddingValues(
+            contentPadding = PaddingValues(
             top = 28.dp,
             bottom = 28.dp
         )
@@ -85,11 +97,12 @@ fun HomeScreen(
                         .background(SurfaceDark, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        "☾",
-                        color = Accent,
-                        fontSize = 25.sp
-                    )
+                   androidx.compose.material3.Icon(
+                       imageVector = androidx.compose.material.icons.Icons.Filled.DarkMode,
+                       contentDescription = "Nocturne",
+                       tint = Accent,
+                       modifier = Modifier.size(25.dp)
+                   )
                 }
             }
 
@@ -106,15 +119,10 @@ fun HomeScreen(
         }
 
         item {
-            Text(
-                text = "RECIENTES",
-                color = TextSecondary,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 2.sp
+            RecentTracksSection(
+                tracks = recentTracks,
+                onTrackClick = onRecentTrackClick
             )
-
-            Spacer(modifier = Modifier.height(34.dp))
         }
 
         item {
@@ -162,119 +170,78 @@ fun HomeScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            when {
-                isTopLoading -> {
-                    Text(
-                        text = "Cargando reproducciones...",
-                        color = TextSecondary,
-                        fontSize = 12.sp
-                    )
-                }
+           BoxWithConstraints(
+               modifier = Modifier
+                   .fillMaxWidth()
+                   .height(176.dp)
+           ) {
+               val cardWidth = (maxWidth - 16.dp) / 3
 
-                topTracks.isEmpty() -> {
-                    Text(
-                        text = "Aún no hay reproducciones registradas.",
-                        color = TextSecondary,
-                        fontSize = 12.sp
-                    )
-                }
+               when {
+                   isTopLoading -> {
+                       LazyRow(
+                           horizontalArrangement = Arrangement.spacedBy(8.dp)
+                       ) {
+                           items(3) {
+                               TopTrackCardPlaceholder(cardWidth = cardWidth)
+                           }
+                       }
+                   }
 
-                else -> {
-                    BoxWithConstraints(
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        val cardWidth = (maxWidth - 16.dp) / 3
+                   topTracks.isEmpty() -> {
+                       Box(
+                           modifier = Modifier.fillMaxSize(),
+                           contentAlignment = Alignment.CenterStart
+                       ) {
+                           Text(
+                               text = "Aún no hay reproducciones registradas.",
+                               color = TextSecondary,
+                               fontSize = 12.sp
+                           )
+                       }
+                   }
 
-                        LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            itemsIndexed(topTracks) { index, rankedTrack ->
-
-                                Column(
-                                    modifier = Modifier
-                                        .width(cardWidth)
-                                        .height(176.dp)
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .background(SurfaceDark)
-                                        .padding(10.dp)
-                                ) {
-                                    Text(
-                                        text = "#${index + 1}",
-                                        color = Accent,
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-
-                                    Spacer(modifier = Modifier.height(12.dp))
-
-                                    Text(
-                                        text = rankedTrack.track.title,
-                                        modifier = Modifier.height(36.dp),
-                                        color = TextPrimary,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-
-                                    Spacer(modifier = Modifier.height(5.dp))
-
-                                    Text(
-                                        text = rankedTrack.track.artist,
-                                        color = TextSecondary,
-                                        fontSize = 10.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-
-                                    Spacer(modifier = Modifier.height(12.dp))
-
-                                    Text(
-                                        text = "${rankedTrack.playCount} reproducciones",
-                                        color = Accent,
-                                        fontSize = 9.sp
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+                   else -> {
+                       LazyRow(
+                           horizontalArrangement = Arrangement.spacedBy(8.dp)
+                       ) {
+                           itemsIndexed(
+                               items = topTracks,
+                               key = { _, rankedTrack -> rankedTrack.track.id }
+                           ) { index, rankedTrack ->
+                               TopTrackCard(
+                                   rankedTrack = rankedTrack,
+                                   rank = index + 1,
+                                   cardWidth = cardWidth
+                               )
+                           }
+                       }
+                   }
+               }
+           }
 
             Spacer(modifier = Modifier.height(34.dp))
         }
 
         item {
-            Text(
-                text = "ÁLBUMES",
-                color = TextSecondary,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 2.sp
+            HomeAlbumsSection(
+                albums = albums,
+                onAlbumClick = onAlbumClick
             )
-
-            Spacer(modifier = Modifier.height(34.dp))
         }
 
         item {
-            Text(
-                text = "ARTISTAS",
-                color = TextSecondary,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 2.sp
+            HomeArtistsSection(
+                artists = artists,
+                onArtistClick = onArtistClick
             )
-
-            Spacer(modifier = Modifier.height(34.dp))
         }
 
         item {
-            Text(
-                text = "TIEMPO DE REPRODUCCIÓN",
-                color = TextSecondary,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 2.sp
+            PlaybackTimeSection(
+                selectedPeriod = selectedPlaybackPeriod,
+                counts = playbackTimeDistribution,
+                onPeriodChange = onPlaybackPeriodChange
             )
         }
     }

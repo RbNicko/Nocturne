@@ -75,6 +75,14 @@ fun PlayerScreen(
     onRemoveQueueItem: (Int) -> Unit,
     onPlayNextQueueItem: (Int) -> Unit,
     lyricsState: LyricsUiState,
+    miniLyricsPreviewEnabled: Boolean,
+    videoMode: Boolean,
+    videoUri: android.net.Uri?,
+    videoOffsetMs: Long,
+    onVideoOffsetChange: (Long) -> Unit,
+    onSelectVideo: () -> Unit,
+    onToggleVideoMode: () -> Unit,
+    onVideoUnavailable: () -> Unit,
     onRequestLyrics: () -> Unit,
     onRetryLyrics: () -> Unit,
     modifier: Modifier = Modifier
@@ -119,6 +127,7 @@ fun PlayerScreen(
     var showQueue by remember { mutableStateOf(false) }
     var showLyrics by remember { mutableStateOf(false) }
     var immersiveLyrics by remember { mutableStateOf(false) }
+    var showVideoOffsetDialog by remember { mutableStateOf(false) }
 
     // Con una hoja abierta, o letras inmersivas, los gestos de la pantalla quedan desactivados.
     val anySheetOpen = showQuality || showQueue || immersiveLyrics
@@ -185,8 +194,8 @@ fun PlayerScreen(
     }
 
     // Al abrir la letra (o al cambiar de canciÃ³n con la letra abierta) se busca.
-    LaunchedEffect(playback.mediaId, showLyrics) {
-        if (showLyrics) onRequestLyrics()
+    LaunchedEffect(playback.mediaId) {
+        if (playback.mediaId != null) onRequestLyrics()
     }
 
     val closeDragState = rememberDraggableState { delta ->
@@ -306,8 +315,20 @@ fun PlayerScreen(
                 )
         )
 
+        if (videoUri != null) {
+            VideoOverlayLayer(
+                videoUri = videoUri,
+                isPlaying = playback.isPlaying,
+                visible = videoMode,
+                audioPositionMs = positionMs,
+                offsetMs = videoOffsetMs,
+                onVideoUnavailable = onVideoUnavailable,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+
         ImmersiveLyricsLayer(
-            visible = showLyrics && immersiveLyrics,
+            visible = showLyrics && immersiveLyrics && !videoMode,
             state = lyricsState,
             positionMs = positionMs,
             onSeek = { ms ->
@@ -336,6 +357,10 @@ fun PlayerScreen(
                 album = playback.album,
                 immersive = immersive,
                 immersiveLyrics = immersiveLyrics,
+                videoMode = videoMode,
+                videoAssigned = videoUri != null,
+                onSelectVideo = onSelectVideo,
+                onOpenVideoOffset = { showVideoOffsetDialog = true },
                 onBack = {
                     tick()
                     if (immersiveLyrics) {
@@ -369,7 +394,10 @@ fun PlayerScreen(
                     dragFraction = dragFraction,
                     seekColor = seekColor,
                     waveColors = waveColors,
-                    showLyrics = showLyrics,
+            showLyrics = showLyrics && !videoMode,
+                    videoMode = videoMode,
+                    showMiniLyricsPreview = miniLyricsPreviewEnabled && !videoMode,
+                    lyricsState = lyricsState,
                     immersive = immersive,
                     immersiveLyrics = immersiveLyrics,
 
@@ -385,6 +413,10 @@ fun PlayerScreen(
                         } else {
                             showLyrics = true
                         }
+                    },
+                    onExitLyrics = {
+                        showLyrics = false
+                        immersiveLyrics = false
                     },
                     onShowQuality = {
                         showQuality = true
@@ -406,6 +438,7 @@ fun PlayerScreen(
                             )
                     },
 
+                    onToggleVideoMode = onToggleVideoMode,
                     onTick = {
                         tick()
                     }
@@ -419,7 +452,7 @@ fun PlayerScreen(
         OverlayLayer(
             compactLyricsTopPx = compactLyricsTopPx,
             compactLyricsHeight = with(density) { compactLyricsHeightPx.toDp() },
-            showLyrics = showLyrics,
+            showLyrics = showLyrics && !videoMode,
             immersiveLyrics = immersiveLyrics,
             lyricsState = lyricsState,
             positionMs = positionMs,
@@ -447,5 +480,16 @@ fun PlayerScreen(
             onTick = { tick() },
             onStrongTick = { strongTick() }
         )
+
+        if (showVideoOffsetDialog) {
+            VideoOffsetDialog(
+                initialOffsetMs = videoOffsetMs,
+                onDismiss = { showVideoOffsetDialog = false },
+                onApply = { offset ->
+                    onVideoOffsetChange(offset)
+                    showVideoOffsetDialog = false
+                }
+            )
+        }
     }
 }

@@ -1,5 +1,7 @@
 package com.nocturne.player.ui.components
 
+import com.nocturne.player.ui.theme.SecondaryAccent
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.expandVertically
@@ -8,6 +10,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
@@ -146,6 +150,8 @@ fun NavCapsule(
     playback: PlaybackUiState,
     positionMs: () -> Long,
     onTogglePlayPause: () -> Unit,
+    onPreviousTrack: () -> Unit,
+    onNextTrack: () -> Unit,
     onOpenPlayer: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -194,12 +200,7 @@ fun NavCapsule(
 
             Row(
                 modifier = Modifier
-                    .shadow(
-                        elevation = 12.dp,
-                        shape = CircleShape
-                    )
-                    .clip(CircleShape)
-                    .background(SurfaceDark)
+               .liquidGlassSurface(CircleShape)
                     .padding(6.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
@@ -216,21 +217,49 @@ fun NavCapsule(
                     Box(
                         modifier = Modifier
                             .size(48.dp)
-                            .clip(CircleShape)
-                            .background(
-                                if (selected && !showOrb) {
-                                    Color(0xFF292034)
-                                } else {
-                                    Color.Transparent
-                                }
-                            )
-                            .clickable {
-                                if (showOrb) {
-                                    onOpenPlayer()
-                                } else {
-                                    onTabClick(index)
-                                }
-                            },
+                           .pointerInput(showOrb) {
+                               if (showOrb) {
+                                   var horizontalDrag = 0f
+                                   var actionTriggered = false
+                                   detectDragGesturesAfterLongPress(
+                                       onDragStart = {
+                                           horizontalDrag = 0f
+                                           actionTriggered = false
+                                       },
+                                       onDragEnd = {
+                                           if (!actionTriggered) onTogglePlayPause()
+                                       },
+                                       onDragCancel = {},
+                                       onDrag = { change, dragAmount ->
+                                           change.consume()
+                                           horizontalDrag += dragAmount.x
+                                           val swipeThreshold = 36.dp.toPx()
+                                           if (!actionTriggered && horizontalDrag <= -swipeThreshold) {
+                                               onPreviousTrack()
+                                               actionTriggered = true
+                                           } else if (!actionTriggered && horizontalDrag >= swipeThreshold) {
+                                               onNextTrack()
+                                               actionTriggered = true
+                                           }
+                                       }
+                                   )
+                               }
+                           }
+                           .then(
+                               if (showOrb) {
+                                   Modifier.clickable(
+                                       interactionSource = null,
+                                       indication = null,
+                                       onClick = onOpenPlayer
+                                   )
+                               } else {
+                                   Modifier.clickable(
+                                       interactionSource = null,
+                                       indication = null,
+                                       onClick = { onTabClick(index) }
+                                   )
+                               }
+                           ),
                         contentAlignment = Alignment.Center
                     ) {
 
@@ -252,7 +281,7 @@ fun NavCapsule(
                             Icon(
                                 imageVector = icon,
                                 contentDescription = tabLabels[index],
-                                tint = if (selected) Accent else TextSecondary,
+                                tint = if (selected) SecondaryAccent else TextSecondary,
                                 modifier = Modifier.size(26.dp)
                             )
                         }

@@ -4,10 +4,19 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import kotlinx.coroutines.flow.Flow
 import androidx.room.Transaction
 
 @Dao
 interface PlayStatsDao {
+
+    @Query("""
+        SELECT * FROM play_stats
+        WHERE playCount > 0 AND lastPlayed IS NOT NULL
+        ORDER BY lastPlayed DESC
+        LIMIT 20
+    """)
+    fun observeRecentTracks(): Flow<List<PlayStatsEntity>>
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertInitialStats(stats: PlayStatsEntity)

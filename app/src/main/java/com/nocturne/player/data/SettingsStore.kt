@@ -38,8 +38,39 @@ class SettingsStore(context: Context) {
             .apply()
     }
 
+    fun isMiniLyricsPreviewEnabled(): Boolean =
+        prefs.getBoolean(KEY_MINI_LYRICS_PREVIEW, true)
+
+    fun updateMiniLyricsPreviewEnabled(enabled: Boolean) {
+        prefs.edit()
+            .putBoolean(KEY_MINI_LYRICS_PREVIEW, enabled)
+            .apply()
+    }
+
+    fun getAccentColorArgb(): Int =
+        prefs.getInt(KEY_ACCENT_COLOR, DEFAULT_ACCENT_COLOR)
+
+    fun setAccentColorArgb(color: Int) {
+        prefs.edit()
+            .putInt(KEY_ACCENT_COLOR, color)
+            .apply()
+    }
+
+    fun getSecondaryAccentColorArgb(): Int =
+        prefs.getInt(KEY_SECONDARY_ACCENT_COLOR, DEFAULT_ACCENT_COLOR)
+
+    fun setSecondaryAccentColorArgb(color: Int) {
+        prefs.edit()
+            .putInt(KEY_SECONDARY_ACCENT_COLOR, color)
+            .apply()
+    }
+
     private companion object {
         const val KEY_EXCLUDED_FOLDERS = "excluded_folders"
         const val KEY_ONLINE_LYRICS = "online_lyrics"
+        const val KEY_MINI_LYRICS_PREVIEW = "mini_lyrics_preview"
+        const val KEY_ACCENT_COLOR = "accent_color"
+        const val KEY_SECONDARY_ACCENT_COLOR = "secondary_accent_color"
+        const val DEFAULT_ACCENT_COLOR = -4_809_473 // #FFB69CFF
     }
 }

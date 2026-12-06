@@ -22,8 +22,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nocturne.player.data.AlbumInfo
+import com.nocturne.player.data.AudioTrack
 import com.nocturne.player.ui.theme.*
 import com.nocturne.player.ui.components.AlbumArt
+import com.nocturne.player.ui.components.StarfieldBackground
+import com.nocturne.player.ui.components.SongItem
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.remember
@@ -38,6 +41,9 @@ fun AlbumDetailScreen(
     onPlay: () -> Unit,
     onFavorite: () -> Unit,
     isFavorite: Boolean,
+    onPlayTrack: (Int) -> Unit,
+    isTrackFavorite: (AudioTrack) -> Boolean,
+    onTrackFavorite: (AudioTrack) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val artworkUri = album.tracks.firstOrNull()?.uri
@@ -56,6 +62,10 @@ fun AlbumDetailScreen(
     } else {
         Color(0xFFE0E0E0)
     }
+
+    StarfieldBackground(
+        modifier = modifier.fillMaxSize()
+    )
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -344,29 +354,19 @@ fun AlbumDetailScreen(
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    album.tracks.forEach { track ->
-
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 20.dp)
-                                .padding(vertical = 10.dp)
-                        ) {
-
-                            Text(
-                                text = track.title,
-                                color = TextPrimary,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Medium
-                            )
-
-                            Text(
-                                text = track.artist,
-                                color = TextSecondary,
-                                fontSize = 12.sp
-                            )
-                        }
-                    }
+                   album.tracks.forEachIndexed { index, track ->
+                       Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                           SongItem(
+                               title = track.title,
+                               artist = track.artist,
+                               symbol = track.title.take(1).uppercase().ifBlank { "♪" },
+                               artworkUri = track.uri,
+                               onClick = { onPlayTrack(index) },
+                               isFavorite = isTrackFavorite(track),
+                               onFavoriteClick = { onTrackFavorite(track) }
+                           )
+                       }
+                   }
                 }
             }
         }

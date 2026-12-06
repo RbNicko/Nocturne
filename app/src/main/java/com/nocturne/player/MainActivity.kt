@@ -1,5 +1,7 @@
 package com.nocturne.player
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -25,6 +27,9 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -76,12 +81,21 @@ class MainActivity : ComponentActivity() {
 fun NocturneApp(vm: NocturneViewModel) {
 
     val libraryListState = rememberLazyListState()
+    // Keep the artist detail scroll position while an album detail is open.
+    val artistDetailListState = rememberLazyListState()
 
     // Controla cuánto está oculta la cápsula de navegación según el scroll.
     val capsuleState = rememberCapsuleScrollState()
 
     val favoriteTracks by vm.favoriteTracks.collectAsState()
+    val recentTracks by vm.recentTracks.collectAsState()
     val favoriteAlbums by vm.favoriteAlbums.collectAsState()
+    val homeAlbumHighlights = remember(vm.albums) {
+        vm.albums.shuffled().take(5)
+    }
+    val homeArtistHighlights = remember(vm.artists) {
+        vm.artists.shuffled().take(5)
+    }
     val playback by vm.playbackState.collectAsState()
     val queue by vm.queue.collectAsState()
 
@@ -126,6 +140,57 @@ fun NocturneApp(vm: NocturneViewModel) {
         ) { granted ->
             vm.onPermissionResult(granted)
         }
+
+    val appContext = LocalContext.current.applicationContext
+    val videoPreferences = remember {
+        appContext.getSharedPreferences("nocturne_video_sources", android.content.Context.MODE_PRIVATE)
+    }
+    var pendingVideoTrackId by remember { mutableStateOf<String?>(null) }
+    var videoMode by remember(playback.mediaId) { mutableStateOf(false) }
+    var selectedVideoUri by remember(playback.mediaId) {
+        mutableStateOf(
+            playback.mediaId
+                ?.takeIf { it.isNotBlank() }
+                ?.let { videoPreferences.getString("video_source_$it", null) }
+                ?.let(Uri::parse)
+        )
+    }
+    // Se almacena por canción junto a la fuente de video. Positivo retrasa
+    // el video respecto al audio; negativo lo adelanta.
+    var selectedVideoOffsetMs by remember(playback.mediaId) {
+        mutableStateOf(
+            playback.mediaId
+                ?.takeIf { it.isNotBlank() }
+                ?.let { videoPreferences.getLong("video_offset_$it", 0L) }
+                ?: 0L
+        )
+    }
+    val videoPickerLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        val trackId = pendingVideoTrackId
+        if (uri != null && trackId != null) {
+            runCatching {
+                appContext.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+            videoPreferences.edit()
+                .putString("video_source_$trackId", uri.toString())
+                .apply()
+            if (trackId == playback.mediaId) {
+                selectedVideoUri = uri
+                videoMode = true
+            }
+        }
+        pendingVideoTrackId = null
+    }
+
+    val selectVideoSource = {
+        pendingVideoTrackId = playback.mediaId
+        videoPickerLauncher.launch(arrayOf("video/*"))
+    }
 
     BackHandler(enabled = vm.canGoBack) {
         vm.goBack()
@@ -176,6 +241,15 @@ fun NocturneApp(vm: NocturneViewModel) {
                         isFavorite = favoriteAlbums.any {
                             it.itemId == vm.albumFavoriteId(selectedAlbum)
                         },
+                        onPlayTrack = { index ->
+                            vm.playTracks(selectedAlbum.tracks, index)
+                        },
+                        isTrackFavorite = { track ->
+                            favoriteTracks.any { it.itemId == track.id.toString() }
+                        },
+                        onTrackFavorite = { track ->
+                            vm.toggleTrackFavorite(track)
+                        },
                         modifier = Modifier
                     )
 
@@ -193,8 +267,20 @@ fun NocturneApp(vm: NocturneViewModel) {
                     ArtistDetailScreen(
                         artist = selectedArtist,
                         tracks = vm.tracks,
+                        listState = artistDetailListState,
+                        albums = vm.albums,
                         onBack = { vm.closeArtist() },
                         onViewMore = { vm.openArtistSongs() },
+                        onTrackClick = { list, index ->
+                            vm.playTracks(list, index)
+                        },
+                        isTrackFavorite = { track ->
+                            favoriteTracks.any { it.itemId == track.id.toString() }
+                        },
+                        onTrackFavoriteClick = { track ->
+                            vm.toggleTrackFavorite(track)
+                        },
+                        onAlbumClick = { album -> vm.openAlbum(album) },
                         modifier = Modifier.padding(padding)
                     )
 
@@ -206,9 +292,20 @@ fun NocturneApp(vm: NocturneViewModel) {
 
                         0 -> HomeScreen(
                             topTracks = vm.topTracks,
+                            recentTracks = recentTracks,
+                            onRecentTrackClick = { list, index ->
+                                vm.playTracks(list, index)
+                            },
+                            albums = homeAlbumHighlights,
+                            artists = homeArtistHighlights,
+                            onAlbumClick = { vm.openAlbum(it) },
+                            onArtistClick = { vm.openArtist(it) },
                             selectedTopPeriod = vm.selectedTopPeriod,
                             onTopPeriodChange = { vm.selectTopPeriod(it) },
                             isTopLoading = vm.isTopLoading,
+                            selectedPlaybackPeriod = vm.selectedPlaybackPeriod,
+                            playbackTimeDistribution = vm.playbackTimeDistribution,
+                            onPlaybackPeriodChange = { vm.selectPlaybackPeriod(it) },
                             modifier = Modifier.padding(padding)
                         )
 
@@ -274,6 +371,19 @@ fun NocturneApp(vm: NocturneViewModel) {
                                 onOnlineLyricsChange = {
                                     vm.updateOnlineLyricsEnabled(it)
                                 },
+                                miniLyricsPreviewEnabled = vm.miniLyricsPreviewEnabled,
+                                onMiniLyricsPreviewChange = {
+                                    vm.updateMiniLyricsPreviewEnabled(it)
+                                },
+                                accentColorArgb = vm.accentColorArgb,
+                                onAccentColorChange = { vm.updateAccentColorPreference(it) },
+                                secondaryAccentColorArgb = vm.secondaryAccentColorArgb,
+                                onSecondaryAccentColorChange = {
+                                    vm.updateSecondaryAccentColorPreference(it)
+                                },
+                                musicLibrarySizeBytes = vm.musicLibrarySizeBytes,
+                                appCacheSizeBytes = vm.appCacheSizeBytes,
+                                totalDeviceStorageBytes = vm.totalDeviceStorageBytes,
                                 modifier = Modifier.padding(padding)
                             )
                         }
@@ -292,11 +402,16 @@ fun NocturneApp(vm: NocturneViewModel) {
                             if (index == 1 && !vm.hasPermission) {
                                 permissionLauncher.launch(vm.audioPermission)
                             }
+                            if (index == 2) {
+                                vm.refreshStorageUsage()
+                            }
                         },
                         scrollState = capsuleState,
                         playback = playback,
                         positionMs = { vm.positionMs },
                         onTogglePlayPause = { vm.togglePlayPause() },
+                        onPreviousTrack = { vm.previousTrack() },
+                        onNextTrack = { vm.nextTrack() },
                         onOpenPlayer = { vm.openPlayer() },
                         modifier = Modifier.align(Alignment.BottomCenter)
                     )
@@ -330,6 +445,30 @@ fun NocturneApp(vm: NocturneViewModel) {
                         onRemoveQueueItem = { vm.removeQueueItem(it) },
                         onPlayNextQueueItem = { vm.moveQueueItemNext(it) },
                         lyricsState = vm.lyricsState,
+                        miniLyricsPreviewEnabled = vm.miniLyricsPreviewEnabled,
+                        videoMode = videoMode,
+                        videoUri = selectedVideoUri,
+                        videoOffsetMs = selectedVideoOffsetMs,
+                        onVideoOffsetChange = { offset ->
+                            playback.mediaId?.let { trackId ->
+                                val boundedOffset = offset.coerceIn(-10_000L, 10_000L)
+                                videoPreferences.edit()
+                                    .putLong("video_offset_$trackId", boundedOffset)
+                                    .apply()
+                                selectedVideoOffsetMs = boundedOffset
+                            }
+                        },
+                        onSelectVideo = selectVideoSource,
+                        onToggleVideoMode = { videoMode = !videoMode },
+                        onVideoUnavailable = {
+                            playback.mediaId?.let { trackId ->
+                                videoPreferences.edit()
+                                    .remove("video_source_$trackId")
+                                    .apply()
+                            }
+                            selectedVideoUri = null
+                            videoMode = false
+                        },
                         onRequestLyrics = { vm.loadLyrics() },
                         onRetryLyrics = { vm.retryLyrics() }
                     )

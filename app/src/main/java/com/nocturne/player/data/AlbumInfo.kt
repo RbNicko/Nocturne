@@ -8,12 +8,29 @@ data class AlbumInfo(
     val tracks: List<AudioTrack>
 ) {
     val genre: String?
-        get() = tracks
-            .mapNotNull { it.genre?.takeIf(String::isNotBlank) }
-            .groupingBy { it }
-            .eachCount()
-            .maxByOrNull { it.value }
-            ?.key
+        get() {
+            val genres = tracks.mapNotNull {
+                it.genre?.trim()?.takeIf(String::isNotBlank)
+            }
+            val ranked = genres
+                .groupingBy { it.lowercase() }
+                .eachCount()
+                .entries
+                .sortedByDescending { it.value }
+
+            val first = ranked.firstOrNull() ?: return null
+            val firstLabel = genres.first { it.equals(first.key, ignoreCase = true) }
+            val second = ranked.getOrNull(1) ?: return firstLabel
+            val third = ranked.getOrNull(2)
+
+            // Include the runner-up only when it has a clear lead over third place.
+            if (third != null && second.value <= third.value) {
+                return firstLabel
+            }
+
+            val secondLabel = genres.first { it.equals(second.key, ignoreCase = true) }
+            return "$firstLabel · $secondLabel"
+        }
 
     val audioFormat: String
         get() {

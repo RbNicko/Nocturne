@@ -109,7 +109,10 @@ object LibraryOrganizer {
                     trackCount = albumTracks.size,
                     year = albumTracks
                         .mapNotNull { it.year }
-                        .minOrNull(),
+                        .groupingBy { it }
+                        .eachCount()
+                        .maxByOrNull { it.value }
+                        ?.key,
                     tracks = albumTracks.sortedWith(
                         compareBy<AudioTrack> {
                             it.discNumber ?: Int.MAX_VALUE
