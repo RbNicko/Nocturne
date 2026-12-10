@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.sp
 import androidx.media3.common.Player
 import com.nocturne.player.PlaybackUiState
 import com.nocturne.player.ui.theme.Accent
+import com.nocturne.player.lyrics.animation.LyricsAnimationSettings
 
 
 @Composable
@@ -211,6 +212,7 @@ internal fun PlayerControlsLayer(
     videoMode: Boolean,
     showMiniLyricsPreview: Boolean,
     lyricsState: com.nocturne.player.data.LyricsUiState,
+    lyricsAnimationSettings: LyricsAnimationSettings,
     immersive: Boolean,
     immersiveLyrics: Boolean,
     onDragChange: (Float?) -> Unit,
@@ -251,6 +253,7 @@ internal fun PlayerControlsLayer(
                         lyricsState = lyricsState,
                         positionMs = positionMs(),
                         visible = !showLyrics && showMiniLyricsPreview,
+                        lyricsAnimationSettings = lyricsAnimationSettings,
                         modifier = Modifier.fillMaxWidth()
                     )
 

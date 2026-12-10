@@ -87,16 +87,12 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import com.nocturne.player.data.LyricsUiState
 import com.nocturne.player.ui.components.LyricsOverlay
+import com.nocturne.player.lyrics.animation.LyricsAnimationSettings
+import com.nocturne.player.lyrics.animation.LyricsAnimationMode
 
-
-// Relleno y borde de los botones de "cristal".
 internal val GlassFill = Color.White.copy(alpha = 0.10f)
 internal val GlassBorder = Color.White.copy(alpha = 0.18f)
 internal val DarkGlassFill = Color.Black.copy(alpha = 0.28f)
-
-// ----------------------------------------------------------------------
-// COMPONENTES
-// ----------------------------------------------------------------------
 
 @Composable
 internal fun GlassCircleButton(
@@ -151,7 +147,6 @@ internal fun GlassPill(
     )
 }
 
-// Icono con un puntito debajo cuando la funciÃ³n estÃ¡ activa.
 @Composable
 internal fun IconWithDot(
     icon: ImageVector,
@@ -182,14 +177,6 @@ internal fun IconWithDot(
     }
 }
 
-/**
- * Barra de progreso: lÃ­nea fina con un cÃ­rculo que se puede arrastrar.
- * Encima hay hasta 3 ondas de colores (los de la portada) que nacen en el
- * inicio de la barra y siguen al cÃ­rculo; cada una se mueve a su manera.
- * Las ondas se detienen cuando la mÃºsica estÃ¡ en pausa.
- *
- * [progress] devuelve el avance (0..1); se lee al dibujar para no recomponer.
- */
 @Composable
 internal fun SeekBar(
     progress: () -> Float,
@@ -201,13 +188,9 @@ internal fun SeekBar(
     isPlaying: Boolean,
     modifier: Modifier = Modifier
 ) {
-    // Siempre se usan las versiones mÃ¡s recientes de las funciones, aunque
-    // los gestos se hayan registrado antes (la duraciÃ³n cambia con cada canciÃ³n).
     val currentOnSeek by rememberUpdatedState(onSeek)
     val currentOnDragChange by rememberUpdatedState(onDragChange)
     val currentDrag by rememberUpdatedState(dragFraction)
-
-    // Reloj de las ondas: solo avanza mientras suena la mÃºsica.
     var time by remember { mutableFloatStateOf(0f) }
 
     LaunchedEffect(isPlaying) {
@@ -298,15 +281,11 @@ internal fun SeekBar(
             }
     )
 }
-
-// ParÃ¡metros propios de cada onda (hasta 3), para que se muevan distinto.
 private val WAVE_SPEEDS = floatArrayOf(1.0f, -0.7f, 1.4f)
 private val WAVE_LENGTHS_DP = floatArrayOf(72f, 104f, 54f)
 private val WAVE_BREATH_RATES = floatArrayOf(0.7f, 1.1f, 0.45f)
 private val WAVE_STRENGTH = floatArrayOf(1.0f, 0.75f, 0.55f)
 
-// Dibuja las ondas entre [startX] y [endX], por encima de la lÃ­nea.
-// Valen cero en los dos extremos, asÃ­ nacen del inicio y terminan en el cÃ­rculo.
 private fun DrawScope.drawWaves(
     startX: Float,
     endX: Float,
@@ -363,7 +342,6 @@ private fun DrawScope.drawWaves(
     }
 }
 
-// Tiempo transcurrido a la izquierda y tiempo restante a la derecha.
 @Composable
 internal fun TimeLabels(
     positionMs: () -> Long,
@@ -640,6 +618,7 @@ internal fun MarqueeTitle(
 internal fun CompactLyricsLayer(
     visible: Boolean,
     state: LyricsUiState,
+    lyricsAnimationSettings: LyricsAnimationSettings,
     positionMs: () -> Long,
     onSeek: (Long) -> Unit,
     onRetry: () -> Unit,
@@ -661,6 +640,8 @@ internal fun CompactLyricsLayer(
             onSeek = onSeek,
             onRetry = onRetry,
             onDismiss = onDismiss,
+            lyricsAnimationSettings = lyricsAnimationSettings,
+            animationMode = LyricsAnimationMode.COMPACT,
             modifier = Modifier.fillMaxSize()
         )
     }

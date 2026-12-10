@@ -12,11 +12,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.first
+import com.nocturne.player.lyrics.animation.LyricsAnimationSettings
+import com.nocturne.player.lyrics.animation.LyricsAnimationMode
+import com.nocturne.player.lyrics.animation.LyricsAnimationResolver
+
 
 @Composable
 internal fun ImmersiveLyricsLayer(
     visible: Boolean,
     state: LyricsUiState,
+    lyricsAnimationSettings: LyricsAnimationSettings,
     positionMs: () -> Long,
     onSeek: (Long) -> Unit,
     onRetry: () -> Unit,
@@ -36,6 +41,8 @@ internal fun ImmersiveLyricsLayer(
             onRetry = onRetry,
             onDismiss = onDismiss,
             activeLineOffsetFraction = 0.20f,
+            lyricsAnimationSettings = lyricsAnimationSettings,
+            animationMode = LyricsAnimationMode.FULLSCREEN,
             modifier = Modifier.fillMaxSize()
         )
     }

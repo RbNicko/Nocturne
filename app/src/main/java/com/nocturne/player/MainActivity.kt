@@ -98,6 +98,7 @@ fun NocturneApp(vm: NocturneViewModel) {
     }
     val playback by vm.playbackState.collectAsState()
     val queue by vm.queue.collectAsState()
+    val videoState by vm.videoPlaybackState.collectAsState()
 
     // Copias locales para que Kotlin pueda comprobar que no son nulas.
     val selectedArtist = vm.selectedArtist
@@ -191,6 +192,57 @@ fun NocturneApp(vm: NocturneViewModel) {
         pendingVideoTrackId = playback.mediaId
         videoPickerLauncher.launch(arrayOf("video/*"))
     }
+
+    LaunchedEffect(playback.mediaId, selectedVideoUri) {
+        if (selectedVideoUri != null) {
+            vm.loadVideo(
+                uri = selectedVideoUri!!,
+                startPositionMs = 0L,
+                playWhenReady = videoMode && playback.isPlaying
+            )
+        } else {
+            vm.clearVideo()
+        }
+    }
+
+    LaunchedEffect(
+        videoMode,
+        playback.isPlaying,
+        selectedVideoUri,
+        selectedVideoOffsetMs
+    ) {
+        if (selectedVideoUri == null || !videoMode) {
+            vm.pauseVideo()
+        } else if (playback.isPlaying) {
+            vm.resumeVideoSynchronized(selectedVideoOffsetMs)
+        } else {
+            vm.pauseVideo()
+        }
+    }
+    
+    LaunchedEffect(
+    videoMode,
+    selectedVideoUri,
+    selectedVideoOffsetMs,
+    playback.mediaId
+    ) {
+    if (videoMode && selectedVideoUri != null) {
+        while (true) {
+            val audioPosition = vm.positionMs
+
+            val targetVideoPosition = (
+                audioPosition - selectedVideoOffsetMs
+            ).coerceAtLeast(0L)
+
+            vm.synchronizeVideoTo(
+                targetPositionMs = targetVideoPosition,
+                toleranceMs = 1000L
+            )
+
+            kotlinx.coroutines.delay(500L)
+        }
+    }
+}
 
     BackHandler(enabled = vm.canGoBack) {
         vm.goBack()
@@ -375,6 +427,10 @@ fun NocturneApp(vm: NocturneViewModel) {
                                 onMiniLyricsPreviewChange = {
                                     vm.updateMiniLyricsPreviewEnabled(it)
                                 },
+                                lyricsAnimationSettings = vm.lyricsAnimationSettings,
+                                onLyricsAnimationSettingsChange = {
+                                    vm.updateLyricsAnimationSettings(it)
+                                },
                                 accentColorArgb = vm.accentColorArgb,
                                 onAccentColorChange = { vm.updateAccentColorPreference(it) },
                                 secondaryAccentColorArgb = vm.secondaryAccentColorArgb,
@@ -436,7 +492,15 @@ fun NocturneApp(vm: NocturneViewModel) {
                         onNext = { vm.nextTrack() },
                         onPrevious = { vm.previousTrack() },
                         onPreviousItem = { vm.previousItem() },
-                        onSeek = { vm.seekTo(it) },
+                        onSeek = { position ->
+                        vm.seekTo(position)
+                        if (videoMode && selectedVideoUri != null) {
+                            val targetVideoPosition = (
+                                position - selectedVideoOffsetMs
+                            ).coerceAtLeast(0L)
+                            vm.forceSynchronizeVideoTo(targetVideoPosition)
+                        }
+                        },
                         onToggleShuffle = { vm.toggleShuffle() },
                         onCycleRepeat = { vm.cycleRepeatMode() },
                         onToggleFavorite = { vm.toggleCurrentTrackFavorite() },
@@ -446,8 +510,11 @@ fun NocturneApp(vm: NocturneViewModel) {
                         onPlayNextQueueItem = { vm.moveQueueItemNext(it) },
                         lyricsState = vm.lyricsState,
                         miniLyricsPreviewEnabled = vm.miniLyricsPreviewEnabled,
+                        lyricsAnimationSettings = vm.lyricsAnimationSettings,
                         videoMode = videoMode,
+                        videoPlayer = vm.videoPlayer,
                         videoUri = selectedVideoUri,
+                        videoAspectRatio = videoState.aspectRatio,
                         videoOffsetMs = selectedVideoOffsetMs,
                         onVideoOffsetChange = { offset ->
                             playback.mediaId?.let { trackId ->

@@ -53,6 +53,12 @@ import com.nocturne.player.ui.components.rememberArtworkPalette
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import kotlin.math.roundToInt
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.padding
+import com.nocturne.player.lyrics.animation.LyricsAnimationSettings
 
 @Composable
 fun PlayerScreen(
@@ -76,8 +82,11 @@ fun PlayerScreen(
     onPlayNextQueueItem: (Int) -> Unit,
     lyricsState: LyricsUiState,
     miniLyricsPreviewEnabled: Boolean,
+    lyricsAnimationSettings: LyricsAnimationSettings,
     videoMode: Boolean,
+    videoPlayer: androidx.media3.exoplayer.ExoPlayer?,
     videoUri: android.net.Uri?,
+    videoAspectRatio: Float,
     videoOffsetMs: Long,
     onVideoOffsetChange: (Long) -> Unit,
     onSelectVideo: () -> Unit,
@@ -162,7 +171,6 @@ fun PlayerScreen(
 
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
-                // Gravedad normalizada; se suaviza para que no tiemble.
                 val x = (-event.values[0] / 9.81f).coerceIn(-1f, 1f)
                 val z = ((event.values[2] / 9.81f) - 0.3f).coerceIn(-1f, 1f)
 
@@ -184,7 +192,6 @@ fun PlayerScreen(
         onDispose { sensorManager?.unregisterListener(listener) }
     }
 
-    // El gesto de atrÃ¡s sale primero del modo inmersivo (portada o letras).
     BackHandler(enabled = immersive || immersiveLyrics) {
         if (immersiveLyrics) {
             immersiveLyrics = false
@@ -192,8 +199,6 @@ fun PlayerScreen(
             immersive = false
         }
     }
-
-    // Al abrir la letra (o al cambiar de canciÃ³n con la letra abierta) se busca.
     LaunchedEffect(playback.mediaId) {
         if (playback.mediaId != null) onRequestLyrics()
     }
@@ -214,14 +219,12 @@ fun PlayerScreen(
                 screenWidthPx = it.width
                 screenHeightPx = it.height
             }
-            // La pantalla sigue al dedo y se desvanece un poco al bajar.
             .graphicsLayer {
                 translationY = dragY
                 alpha = 1f - (dragY / screenHeightPx.coerceAtLeast(1))
                     .coerceIn(0f, 1f) * 0.4f
             }
             .background(Color.Black)
-            // Evita que los toques atraviesen la pantalla hacia lo que hay detrÃ¡s.
             .pointerInput(Unit) { detectTapGestures { } }
             .draggable(
                 state = closeDragState,
@@ -233,9 +236,6 @@ fun PlayerScreen(
                     val queueDistance = with(density) { 120.dp.toPx() }
 
                     if (dragY > closeDistance || velocity > 1800f) {
-
-                        // Cierra; la animaciÃ³n de salida continÃºa desde donde
-                        // el usuario soltÃ³ la pantalla.
                         onClose()
 
                     } else {
@@ -257,8 +257,6 @@ fun PlayerScreen(
             )
     ) {
 
-
-        // 1. Capa visual de fondo.
         PlayerBackgroundLayer(
             artworkUri = playback.artworkUri,
             scrimColor = scrimColor,
@@ -271,10 +269,6 @@ fun PlayerScreen(
             coverDragX = coverDragX,
             screenWidthPx = screenWidthPx
         )
-
-        // 2. Zona de gestos sobre la portada: tocar (modo inmersivo) y
-        //    deslizar hacia los lados (cambiar de canciÃ³n).
-
 
         Box(
             modifier = Modifier
@@ -315,20 +309,61 @@ fun PlayerScreen(
                 )
         )
 
-        if (videoUri != null) {
-            VideoOverlayLayer(
-                videoUri = videoUri,
-                isPlaying = playback.isPlaying,
-                visible = videoMode,
-                audioPositionMs = positionMs,
-                offsetMs = videoOffsetMs,
-                onVideoUnavailable = onVideoUnavailable,
-                modifier = Modifier.fillMaxSize()
-            )
+        if (videoMode && videoPlayer != null && videoUri != null) {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = androidx.compose.ui.Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.82f))
+                )
+
+                BoxWithConstraints(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    val maxVideoWidth = maxWidth
+                    val maxVideoHeight = maxHeight
+
+                    val videoWidth = minOf(
+                        maxVideoWidth,
+                        maxVideoHeight * videoAspectRatio
+                    )
+
+                    val videoHeight = videoWidth / videoAspectRatio
+
+                    VideoPlayerSurface(
+                        player = videoPlayer,
+                        modifier = Modifier
+                            .width(videoWidth)
+                            .height(videoHeight)
+                            .offset(y = (-84).dp)
+                    )
+                    if (miniLyricsPreviewEnabled && !showLyrics) {
+                        MiniLyricsPreview(
+                            lyricsState = lyricsState,
+                            lyricsAnimationSettings = lyricsAnimationSettings,
+                            positionMs = positionMs(),
+                            visible = true,
+                            singleLine = true,
+                            modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .offset(
+                                y = ((maxHeight - videoHeight) / 2) +
+                                videoHeight - 84.dp + 8.dp
+                            )
+                        .padding(horizontal = 24.dp)
+                        )
+                    }
+                }
+            }
         }
 
         ImmersiveLyricsLayer(
             visible = showLyrics && immersiveLyrics && !videoMode,
+            lyricsAnimationSettings = lyricsAnimationSettings,
             state = lyricsState,
             positionMs = positionMs,
             onSeek = { ms ->
@@ -394,10 +429,11 @@ fun PlayerScreen(
                     dragFraction = dragFraction,
                     seekColor = seekColor,
                     waveColors = waveColors,
-            showLyrics = showLyrics && !videoMode,
+                    showLyrics = showLyrics && !videoMode,
                     videoMode = videoMode,
                     showMiniLyricsPreview = miniLyricsPreviewEnabled && !videoMode,
                     lyricsState = lyricsState,
+                    lyricsAnimationSettings = lyricsAnimationSettings,
                     immersive = immersive,
                     immersiveLyrics = immersiveLyrics,
 
@@ -445,8 +481,6 @@ fun PlayerScreen(
                 )
             }
 
-        // ---- OverlayLayer: letras compactas, calidad y cola ----
-
         val volumeText = remember(showQuality) { readVolumeText(context) }
 
         OverlayLayer(
@@ -455,6 +489,7 @@ fun PlayerScreen(
             showLyrics = showLyrics && !videoMode,
             immersiveLyrics = immersiveLyrics,
             lyricsState = lyricsState,
+            lyricsAnimationSettings = lyricsAnimationSettings,
             positionMs = positionMs,
             onSeek = { ms ->
             tick()

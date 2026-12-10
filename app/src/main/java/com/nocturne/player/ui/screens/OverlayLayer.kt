@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import com.nocturne.player.lyrics.animation.LyricsAnimationSettings
 
 @Composable
 internal fun BoxScope.OverlayLayer(
@@ -34,6 +35,7 @@ internal fun BoxScope.OverlayLayer(
     showLyrics: Boolean,
     immersiveLyrics: Boolean,
     lyricsState: LyricsUiState,
+    lyricsAnimationSettings: LyricsAnimationSettings,
     positionMs: () -> Long,
     onSeek: (Long) -> Unit,
     onRetryLyrics: () -> Unit,
@@ -53,7 +55,6 @@ internal fun BoxScope.OverlayLayer(
     onTick: () -> Unit,
     onStrongTick: () -> Unit
 ) {
-    // ---- Letras compactas ----
     val topExtension = 25.dp
     val topExtensionPx = with(LocalDensity.current) {
         topExtension.roundToPx()
@@ -111,6 +112,7 @@ internal fun BoxScope.OverlayLayer(
             ) {
                 CompactLyricsLayer(
                     visible = showLyrics && !immersiveLyrics,
+                    lyricsAnimationSettings = lyricsAnimationSettings,
                     state = lyricsState,
                     positionMs = positionMs,
                     onSeek = onSeek,
@@ -121,10 +123,8 @@ internal fun BoxScope.OverlayLayer(
                 )
             }
         }
-    }   
+    }
 
-
-    // ---- Hoja de calidad de audio ----
     GlassSheet(
         visible = showQuality,
         onDismiss = onDismissQuality,
@@ -138,7 +138,6 @@ internal fun BoxScope.OverlayLayer(
         )
     }
 
-    // ---- Cola de reproducción ----
     GlassSheet(
         visible = showQueue,
         onDismiss = onDismissQueue,

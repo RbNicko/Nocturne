@@ -28,6 +28,7 @@ import com.nocturne.player.data.LyricsRepository
 import com.nocturne.player.data.LyricsUiState
 import com.nocturne.player.data.RankedTrack
 import com.nocturne.player.data.SettingsStore
+import com.nocturne.player.lyrics.animation.LyricsAnimationSettings
 import com.nocturne.player.ui.theme.updateAccentColor
 import com.nocturne.player.ui.theme.updateSecondaryAccentColor
 import kotlinx.coroutines.Dispatchers
@@ -41,20 +42,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/**
- * Concentra el estado y la lógica de la app.
- *
- * Sobrevive a rotaciones de pantalla: la biblioteca no se vuelve a cargar
- * y la navegación (pestaña, artista, álbum...) se conserva.
- */
 class NocturneViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = AudioRepository(application)
     private val settingsStore = SettingsStore(application)
-
-    // ------------------------------------------------------------------
-    // PERMISO
-    // ------------------------------------------------------------------
 
     val audioPermission: String =
         if (Build.VERSION.SDK_INT >= 33) {
@@ -68,10 +59,6 @@ class NocturneViewModel(application: Application) : AndroidViewModel(application
             PackageManager.PERMISSION_GRANTED
     )
         private set
-
-    // ------------------------------------------------------------------
-    // NAVEGACIÓN Y ESTADO DE LA INTERFAZ
-    // ------------------------------------------------------------------
 
     var selectedTab by mutableIntStateOf(0)
         private set
@@ -98,17 +85,14 @@ class NocturneViewModel(application: Application) : AndroidViewModel(application
     var showPlayer by mutableStateOf(false)
         private set
 
-    // Pantalla "Carpetas excluidas" dentro de Ajustes.
+
     var showExcludedFolders by mutableStateOf(false)
         private set
 
-    // Carpetas cuyas canciones no entran a la biblioteca (ej. "Music/Podcasts/").
+
     var excludedFolders by mutableStateOf(settingsStore.getExcludedFolders())
         private set
 
-    // ------------------------------------------------------------------
-    // DATOS
-    // ------------------------------------------------------------------
 
     var tracks by mutableStateOf<List<AudioTrack>>(emptyList())
         private set
@@ -136,7 +120,6 @@ class NocturneViewModel(application: Application) : AndroidViewModel(application
 
     private var hasLoadedLibrary = false
 
-    // Se pidió un nuevo escaneo mientras ya había uno en curso.
     private var rescanRequested = false
 
     val recentTracks: StateFlow<List<AudioTrack>> =
@@ -163,12 +146,6 @@ class NocturneViewModel(application: Application) : AndroidViewModel(application
                 emptyList()
             )
 
-    // ------------------------------------------------------------------
-    // REPRODUCCIÓN
-    // ------------------------------------------------------------------
-
-    // Estas dos variables deben declararse ANTES del controlador,
-    // porque el controlador las usa cuando termina de conectarse.
     private var playbackConnected = false
     private var pendingPlayback: (() -> Unit)? = null
 
@@ -178,21 +155,30 @@ class NocturneViewModel(application: Application) : AndroidViewModel(application
         pendingPlayback = null
     }
 
-    // Estado de reproducción que observa la interfaz.
+    private val videoPlaybackController = VideoPlaybackController(application)
+
+    val videoPlaybackState: StateFlow<VideoPlaybackState> =
+        videoPlaybackController.state
+
+    val videoPlayer: androidx.media3.exoplayer.ExoPlayer
+        get() = videoPlaybackController.player
+
     val playbackState: StateFlow<PlaybackUiState> = playbackController.state
 
-    // Cola de reproducción (canción actual y las siguientes).
     val queue: StateFlow<List<QueueItem>> = playbackController.queue
 
-    // Letra de la canción que suena.
     var lyricsState by mutableStateOf<LyricsUiState>(LyricsUiState.Idle)
         private set
 
-    // Si se permite buscar letras en internet.
     var onlineLyricsEnabled by mutableStateOf(settingsStore.isOnlineLyricsEnabled())
         private set
 
     var miniLyricsPreviewEnabled by mutableStateOf(settingsStore.isMiniLyricsPreviewEnabled())
+        private set
+
+    var lyricsAnimationSettings by mutableStateOf(
+        settingsStore.getLyricsAnimationSettings()
+    )
         private set
 
     var accentColorArgb by mutableIntStateOf(settingsStore.getAccentColorArgb())
@@ -213,20 +199,12 @@ class NocturneViewModel(application: Application) : AndroidViewModel(application
     private var lyricsJob: Job? = null
     private var lyricsForId: String? = null
 
-    // Posición actual (ms). Se actualiza varias veces por segundo mientras
-    // suena, y se lee solo al dibujar para no recomponer pantallas enteras.
     var positionMs by mutableLongStateOf(0L)
         private set
-
-    // ------------------------------------------------------------------
-    // ARRANQUE
-    // ------------------------------------------------------------------
 
     init {
         updateAccentColor(Color(accentColorArgb))
         updateSecondaryAccentColor(Color(secondaryAccentColorArgb))
-        // La biblioteca se carga al abrir la app (ya no al tocar la pestaña),
-        // así está lista cuando el usuario llega a ella.
         loadLibraryIfNeeded()
         loadTopTracks()
         loadPlaybackTimeDistribution()
@@ -252,20 +230,12 @@ class NocturneViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    // ------------------------------------------------------------------
-    // PERMISO
-    // ------------------------------------------------------------------
-
     fun onPermissionResult(granted: Boolean) {
         hasPermission = granted
         if (granted) {
             loadLibraryIfNeeded()
         }
     }
-
-    // ------------------------------------------------------------------
-    // BIBLIOTECA
-    // ------------------------------------------------------------------
 
     private fun loadLibraryIfNeeded() {
         if (hasLoadedLibrary || isLoading || !hasPermission) return
@@ -301,7 +271,6 @@ class NocturneViewModel(application: Application) : AndroidViewModel(application
 
     fun refreshLibrary() {
         if (isLoading) {
-            // Ya hay una carga en curso: se repetirá cuando termine.
             rescanRequested = true
             return
         }
@@ -329,11 +298,8 @@ class NocturneViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    // Calcula artistas y álbumes a partir de las canciones que ya tenemos
-    // (antes se volvía a leer la tabla completa dos veces más).
     private suspend fun applyLibrary(newTracks: List<AudioTrack>) {
         val (newArtists, newAlbums) = withContext(Dispatchers.Default) {
-            // Los álbumes se calculan una vez y se reutilizan para los artistas.
             val organizedAlbums = LibraryOrganizer.getAlbums(newTracks)
 
             LibraryOrganizer.getArtists(newTracks, organizedAlbums) to
@@ -344,8 +310,6 @@ class NocturneViewModel(application: Application) : AndroidViewModel(application
         artists = newArtists
         albums = newAlbums
 
-        // Precarga las portadas de las primeras canciones, para que estén
-        // listas cuando se abra la biblioteca.
         viewModelScope.launch(Dispatchers.Default) {
             ArtworkLoader.preload(
                 getApplication<Application>(),
@@ -354,10 +318,6 @@ class NocturneViewModel(application: Application) : AndroidViewModel(application
             )
         }
     }
-
-    // ------------------------------------------------------------------
-    // TOP 15
-    // ------------------------------------------------------------------
 
     fun loadTopTracks() {
         val period = selectedTopPeriod
@@ -373,9 +333,6 @@ class NocturneViewModel(application: Application) : AndroidViewModel(application
                     3 -> repository.getTopYearlyTracks()
                     else -> repository.getTopAllTimeTracks()
                 }
-
-                // Si el usuario cambió de periodo mientras cargaba,
-                // se descarta este resultado.
                 if (period == selectedTopPeriod) {
                     topTracks = result
                 }
@@ -407,13 +364,7 @@ class NocturneViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    // ------------------------------------------------------------------
-    // NAVEGACIÓN
-    // ------------------------------------------------------------------
-
     fun selectTab(index: Int) {
-        // Tocar una pestaña de la cápsula cierra cualquier detalle abierto
-        // (artista, canciones del artista o álbum).
         selectedAlbum = null
         selectedArtist = null
         showArtistSongs = false
@@ -421,9 +372,6 @@ class NocturneViewModel(application: Application) : AndroidViewModel(application
         showPlayer = false
 
         selectedTab = index
-
-        // Al volver a Inicio se refresca el Top (las estadísticas cambian
-        // mientras se escucha música).
         if (index == 0) {
             loadTopTracks()
             loadPlaybackTimeDistribution()
@@ -489,10 +437,6 @@ class NocturneViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    // ------------------------------------------------------------------
-    // CARPETAS EXCLUIDAS
-    // ------------------------------------------------------------------
-
     fun openExcludedFolders() {
         showExcludedFolders = true
     }
@@ -501,17 +445,10 @@ class NocturneViewModel(application: Application) : AndroidViewModel(application
         showExcludedFolders = false
     }
 
-    /**
-     * Excluye la carpeta elegida con el selector del sistema.
-     * Devuelve false si la selección no sirve (por ejemplo, el
-     * almacenamiento completo).
-     */
     fun addExcludedFolder(treeUri: Uri): Boolean {
         val documentId = runCatching {
             DocumentsContract.getTreeDocumentId(treeUri)
         }.getOrNull() ?: return false
-
-        // El identificador tiene la forma "primary:Music/Podcasts".
         val path = documentId
             .substringAfter(":", "")
             .trim('/')
@@ -526,16 +463,11 @@ class NocturneViewModel(application: Application) : AndroidViewModel(application
         updateExcludedFolders(excludedFolders - folder)
     }
 
-    // Guarda el cambio y vuelve a escanear para que la biblioteca lo refleje.
     private fun updateExcludedFolders(folders: Set<String>) {
         settingsStore.setExcludedFolders(folders)
         excludedFolders = folders
         refreshLibrary()
     }
-
-    // ------------------------------------------------------------------
-    // FAVORITOS
-    // ------------------------------------------------------------------
 
     fun albumFavoriteId(album: AlbumInfo): String =
         "album:${album.artist.trim().lowercase()}|${album.title.trim().lowercase()}"
@@ -690,6 +622,11 @@ class NocturneViewModel(application: Application) : AndroidViewModel(application
         miniLyricsPreviewEnabled = enabled
     }
 
+    fun updateLyricsAnimationSettings(settings: LyricsAnimationSettings) {
+    settingsStore.updateLyricsAnimationSettings(settings)
+    lyricsAnimationSettings = settings
+    }
+
     fun updateAccentColorPreference(colorArgb: Int) {
         settingsStore.setAccentColorArgb(colorArgb)
         accentColorArgb = colorArgb
@@ -764,7 +701,7 @@ class NocturneViewModel(application: Application) : AndroidViewModel(application
     fun seekTo(positionMs: Long) {
         playbackController.seekTo(positionMs)
 
-        // La barra responde al instante, sin esperar a la siguiente lectura.
+        // Actualiza inmediatamente la posición visual del audio.
         this.positionMs = positionMs
     }
 
@@ -787,10 +724,73 @@ class NocturneViewModel(application: Application) : AndroidViewModel(application
     }
 
     // ------------------------------------------------------------------
-    // LIMPIEZA
+    // REPRODUCCIÓN DE VÍDEO
     // ------------------------------------------------------------------
 
+    fun loadVideo(
+        uri: Uri,
+        startPositionMs: Long = 0L,
+        playWhenReady: Boolean = false
+    ) {
+        videoPlaybackController.setVideo(
+            uri = uri,
+            startPositionMs = startPositionMs,
+            playWhenReady = playWhenReady
+        )
+    }
+
+    fun playVideo() {
+        videoPlaybackController.play()
+    }
+
+    fun pauseVideo() {
+        videoPlaybackController.pause()
+    }
+
+    fun resumeVideoSynchronized(offsetMs: Long) {
+        val targetVideoPosition = (
+            playbackController.currentPosition() - offsetMs
+        ).coerceAtLeast(0L)
+
+        videoPlaybackController.seekTo(targetVideoPosition)
+        videoPlaybackController.play()
+    }
+
+    fun seekVideoTo(positionMs: Long) {
+        videoPlaybackController.seekTo(positionMs)
+    }
+
+    fun synchronizeVideoTo(
+    targetPositionMs: Long,
+    toleranceMs: Long = 1000L
+    ) {
+    videoPlaybackController.synchronizeTo(
+        targetPositionMs,
+        toleranceMs
+    )
+    }
+
+    fun forceSynchronizeVideoTo(targetPositionMs: Long) {
+    videoPlaybackController.forceSynchronizeTo(targetPositionMs)
+    }
+
+    fun setVideoPlaybackSpeed(speed: Float) {
+        videoPlaybackController.setPlaybackSpeed(speed)
+    }
+
+    fun resetVideoPlaybackSpeed() {
+        videoPlaybackController.resetPlaybackSpeed()
+    }
+
+    fun clearVideo() {
+        videoPlaybackController.clearVideo()
+    }
+
+    // ------------------------------------------------------------------
+    // LIMPIEZA
+    // ------------------------------------------------------------------
     override fun onCleared() {
+        videoPlaybackController.release()
         playbackController.release()
         super.onCleared()
     }

@@ -25,18 +25,28 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.Color
 import com.nocturne.player.data.LyricLine
 import com.nocturne.player.data.LyricsUiState
+import com.nocturne.player.lyrics.animation.LyricsAnimationSettings
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.graphics.Shadow
+import com.nocturne.player.lyrics.animation.LyricsAnimationMode
+import com.nocturne.player.lyrics.animation.LyricsAnimationResolver
+import com.nocturne.player.lyrics.animation.LyricsAnimationStyle
 
 private const val ENTRY_LEAD_MS = 120L
-private const val LINE_TRANSITION_MS = 90
 private const val BASE_FONT_SIZE = 16f
 private const val MIN_FONT_SIZE = 9f
+
 
 @Composable
 internal fun MiniLyricsPreview(
     lyricsState: LyricsUiState,
     positionMs: Long,
     visible: Boolean,
-    modifier: Modifier = Modifier
+    lyricsAnimationSettings: LyricsAnimationSettings,
+    modifier: Modifier = Modifier,
+    singleLine: Boolean = false
 ) {
     val currentLine = remember(lyricsState, positionMs, visible) {
         val lines = (lyricsState as? LyricsUiState.Found)
@@ -58,11 +68,23 @@ internal fun MiniLyricsPreview(
         }
     }
 
+        val animationProfile = remember(lyricsAnimationSettings) {
+            LyricsAnimationResolver.resolve(
+                settings = lyricsAnimationSettings,
+                mode = LyricsAnimationMode.MINI
+            )
+        }
+
+
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
             .height(42.dp),
-        contentAlignment = Alignment.CenterStart
+        contentAlignment = if (singleLine) {
+            Alignment.Center
+        } else {
+            Alignment.CenterStart
+        }
     ) {
         val fontScale = LocalDensity.current.fontScale
         val availableWidthDp = maxWidth.value
@@ -71,24 +93,68 @@ internal fun MiniLyricsPreview(
             targetState = currentLine,
             modifier = Modifier.fillMaxWidth(),
             transitionSpec = {
-                (slideInVertically(
-                    animationSpec = tween(LINE_TRANSITION_MS),
-                    initialOffsetY = { height -> height }
-                ) + fadeIn(animationSpec = tween(LINE_TRANSITION_MS))) togetherWith
-                    (slideOutVertically(
-                        animationSpec = tween(LINE_TRANSITION_MS),
-                        targetOffsetY = { height -> -height }
-                    ) + fadeOut(animationSpec = tween(LINE_TRANSITION_MS)))
+                val duration = animationProfile.durationMs
+
+                when (animationProfile.transition) {
+                    LyricsAnimationStyle.NONE -> {
+                        EnterTransition.None togetherWith ExitTransition.None
+                    }
+
+                    LyricsAnimationStyle.FADE -> {
+                        fadeIn(animationSpec = tween(duration)) togetherWith
+                            fadeOut(animationSpec = tween(duration))
+                    }
+
+                    LyricsAnimationStyle.SLIDE -> {
+                        slideInVertically(
+                            animationSpec = tween(duration),
+                            initialOffsetY = { height -> height }
+                        ) togetherWith
+                            slideOutVertically(
+                                animationSpec = tween(duration),
+                                targetOffsetY = { height -> -height }
+                            )
+                    }
+
+                    LyricsAnimationStyle.FADE_SLIDE -> {
+                        (slideInVertically(
+                            animationSpec = tween(duration),
+                            initialOffsetY = { height -> height }
+                        ) + fadeIn(animationSpec = tween(duration))) togetherWith
+                            (slideOutVertically(
+                                animationSpec = tween(duration),
+                                targetOffsetY = { height -> -height }
+                            ) + fadeOut(animationSpec = tween(duration)))
+                    }
+
+                    else -> {
+                        fadeIn(animationSpec = tween(duration)) togetherWith
+                            fadeOut(animationSpec = tween(duration))
+                    }
+                }
             },
             label = "miniLyricLine"
         ) { line ->
-            val layout = remember(line?.text, availableWidthDp, fontScale) {
+            val layout = remember(
+                line?.text,
+                availableWidthDp,
+                fontScale,
+                singleLine
+            ) {
                 line?.text?.let {
-                    makeLyricPreviewLayout(
-                        text = it,
-                        availableWidthDp = availableWidthDp,
-                        fontScale = fontScale
-                    )
+                    if (singleLine) {
+                        makeSingleLineLyricLayout(
+                            text = it,
+                            availableWidthDp = availableWidthDp,
+                            fontScale = fontScale
+                        )
+                    } else {
+                        makeLyricPreviewLayout(
+                            text = it,
+                            availableWidthDp = availableWidthDp,
+                            fontScale = fontScale
+                        )
+                    }
                 }
             }
 
@@ -98,8 +164,24 @@ internal fun MiniLyricsPreview(
                 fontSize = (layout?.fontSize ?: BASE_FONT_SIZE).sp,
                 lineHeight = 18.sp,
                 fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Start,
-                maxLines = 2,
+                style = if (
+                animationProfile.transition == LyricsAnimationStyle.GLOW
+                ) {
+                    TextStyle(
+                        shadow = Shadow(
+                            color = Color.White.copy(alpha = 0.65f),
+                            blurRadius = 12f
+                        )
+                    )
+                } else {
+                    TextStyle.Default
+                },
+                textAlign = if (singleLine) {
+                    TextAlign.Center
+                } else {
+                    TextAlign.Start
+                },
+                maxLines = if (singleLine) 1 else 2,
                 softWrap = false,
                 overflow = TextOverflow.Clip,
                 modifier = Modifier.fillMaxWidth()
@@ -154,6 +236,24 @@ private fun makeLyricPreviewLayout(
 
     return LyricPreviewLayout(
         text = "$firstLine\n$secondLine",
+        fontSize = fittingFontSize
+    )
+}
+
+private fun makeSingleLineLyricLayout(
+    text: String,
+    availableWidthDp: Float,
+    fontScale: Float
+): LyricPreviewLayout {
+    val normalized = text.trim().replace(Regex("\\s+"), " ")
+
+    val fittingFontSize = (
+        availableWidthDp /
+            (normalized.length.coerceAtLeast(1) * 0.56f * fontScale)
+        ).coerceIn(6.5f, BASE_FONT_SIZE)
+
+    return LyricPreviewLayout(
+        text = normalized,
         fontSize = fittingFontSize
     )
 }

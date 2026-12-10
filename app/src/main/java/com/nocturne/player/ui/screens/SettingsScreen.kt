@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.sp
 import androidx.activity.compose.BackHandler
 import com.nocturne.player.ui.theme.*
 import kotlin.math.roundToInt
+import com.nocturne.player.lyrics.animation.LyricsAnimationSettings
 
 private enum class SettingsMenu(
     val title: String,
@@ -54,6 +55,8 @@ fun SettingsScreen(
     onOnlineLyricsChange: (Boolean) -> Unit,
     miniLyricsPreviewEnabled: Boolean,
     onMiniLyricsPreviewChange: (Boolean) -> Unit,
+    lyricsAnimationSettings: LyricsAnimationSettings,
+    onLyricsAnimationSettingsChange: (LyricsAnimationSettings) -> Unit,
     accentColorArgb: Int,
     onAccentColorChange: (Int) -> Unit,
     secondaryAccentColorArgb: Int,
@@ -161,6 +164,145 @@ fun SettingsScreen(
                             subtitle = "Muestra la línea actual encima del título de la canción.",
                             checked = miniLyricsPreviewEnabled,
                             onCheckedChange = onMiniLyricsPreviewChange
+                        )
+                        Spacer(modifier = Modifier.height(24.dp))
+
+                        SettingsSectionTitle("ANIMACIONES")
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        SettingsSwitchItem(
+                            icon = Icons.Filled.FormatQuote,
+                            title = "Animaciones de letras",
+                            subtitle = "Activa las transiciones animadas al cambiar de línea.",
+                            checked = lyricsAnimationSettings.animationsEnabled,
+                            onCheckedChange = {
+                                onLyricsAnimationSettingsChange(
+                                    lyricsAnimationSettings.copy(
+                                        animationsEnabled = it
+                                    )
+                                )
+                            }
+                        )
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        SettingsSwitchItem(
+                            icon = Icons.Filled.FormatQuote,
+                            title = "Reducir movimiento",
+                            subtitle = "Reduce los efectos y las transiciones para priorizar el rendimiento.",
+                            checked = lyricsAnimationSettings.reduceMotion,
+                            onCheckedChange = {
+                                onLyricsAnimationSettingsChange(
+                                    lyricsAnimationSettings.copy(
+                                        reduceMotion = it
+                                    )
+                                )
+                            }
+                        )
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        SettingsSwitchItem(
+                            icon = Icons.Filled.FormatQuote,
+                            title = "Letras y más letras?!",
+                            subtitle = "Por que nunca es suficiente animación en mis letras. Activa los efectos especiales.",
+                            checked = lyricsAnimationSettings.specialEffectsEnabled,
+                            onCheckedChange = {
+                                onLyricsAnimationSettingsChange(
+                                    lyricsAnimationSettings.copy(
+                                        specialEffectsEnabled = it
+                                    )
+                                )
+                            }
+                        )
+                    
+
+                        
+                        Spacer(modifier = Modifier.height(24.dp))
+
+                        SettingsSectionTitle("EFECTOS VISUALES")
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        val individualEffectsEnabled =
+                            lyricsAnimationSettings.animationsEnabled &&
+                            !lyricsAnimationSettings.reduceMotion
+
+                        SettingsSwitchItem(
+                            icon = Icons.Filled.FormatQuote,
+                            title = "Opacidad de líneas",
+                            subtitle = "Atenúa las líneas que están alejadas de la canción actual.",
+                            checked = lyricsAnimationSettings.lineOpacityEnabled,
+                            onCheckedChange = {
+                                onLyricsAnimationSettingsChange(
+                                    lyricsAnimationSettings.copy(
+                                        lineOpacityEnabled = it
+                                    )
+                                )
+                            }
+                        )
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        SettingsSwitchItem(
+                            icon = Icons.Filled.FormatQuote,
+                            title = "Desenfoque de líneas",
+                            subtitle = "Aplica desenfoque progresivo a las líneas secundarias.",
+                            checked = lyricsAnimationSettings.lineBlurEnabled,
+                            onCheckedChange = {
+                                onLyricsAnimationSettingsChange(
+                                    lyricsAnimationSettings.copy(
+                                        lineBlurEnabled = it
+                                    )
+                                )
+                            }
+                        )
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        SettingsSwitchItem(
+                            icon = Icons.Filled.FormatQuote,
+                            title = "Desplazamiento de líneas",
+                            subtitle = "Desplaza ligeramente la línea activa durante su transición.",
+                            checked = lyricsAnimationSettings.lineTranslationEnabled,
+                            onCheckedChange = {
+                                onLyricsAnimationSettingsChange(
+                                    lyricsAnimationSettings.copy(
+                                        lineTranslationEnabled = it
+                                    )
+                                )
+                            }
+                        )
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        SettingsSwitchItem(
+                            icon = Icons.Filled.FormatQuote,
+                            title = "Escala de línea activa",
+                            subtitle = "Resalta la línea actual mediante un ligero aumento de tamaño.",
+                            checked = lyricsAnimationSettings.lineScaleEnabled,
+                            onCheckedChange = {
+                                onLyricsAnimationSettingsChange(
+                                    lyricsAnimationSettings.copy(
+                                        lineScaleEnabled = it
+                                    )
+                                )
+                            }
+                        )
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        SettingsSwitchItem(
+                            icon = Icons.Filled.FormatQuote,
+                            title = "Glow por palabra",
+                            subtitle = "Resalta las palabras conforme se cantan.",
+                            checked = lyricsAnimationSettings.wordGlowEnabled,
+                            onCheckedChange = {
+                                onLyricsAnimationSettingsChange(
+                                    lyricsAnimationSettings.copy(
+                                        wordGlowEnabled = it
+                                    )
+                                )
+                            }
                         )
                     }
 
