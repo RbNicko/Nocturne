@@ -24,11 +24,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nocturne.player.R
 import com.nocturne.player.data.AlbumInfo
 import com.nocturne.player.data.ArtistInfo
 import com.nocturne.player.ui.components.AlbumArt
@@ -43,7 +45,7 @@ internal fun HomeAlbumsSection(
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
-            text = "ÁLBUMES",
+            text = stringResource(R.string.home_albums),
             color = TextSecondary,
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
@@ -59,7 +61,7 @@ internal fun HomeAlbumsSection(
                     .height(134.dp)
             ) {
                 Text(
-                    text = "Aún no hay álbumes disponibles.",
+                    text = stringResource(R.string.home_no_albums),
                     color = TextSecondary,
                     fontSize = 12.sp
                 )
@@ -120,7 +122,7 @@ internal fun HomeArtistsSection(
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
-            text = "ARTISTAS",
+            text = stringResource(R.string.home_artists),
             color = TextSecondary,
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
@@ -136,7 +138,7 @@ internal fun HomeArtistsSection(
                     .height(106.dp)
             ) {
                 Text(
-                    text = "Aún no hay artistas disponibles.",
+                    text = stringResource(R.string.home_no_artists),
                     color = TextSecondary,
                     fontSize = 12.sp
                 )

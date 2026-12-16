@@ -80,7 +80,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-
+import com.nocturne.player.data.MotionArtworkEntity
 import com.nocturne.player.ui.components.rememberArtworkImage
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -89,6 +89,12 @@ import com.nocturne.player.data.LyricsUiState
 import com.nocturne.player.ui.components.LyricsOverlay
 import com.nocturne.player.lyrics.animation.LyricsAnimationSettings
 import com.nocturne.player.lyrics.animation.LyricsAnimationMode
+import java.io.File
+import com.nocturne.player.ui.components.MotionArtworkGif
+import androidx.compose.runtime.mutableStateOf
+import com.nocturne.player.ui.components.MotionArtworkVideo
+import com.nocturne.player.ui.components.MotionArtworkHlsVideo
+import com.nocturne.player.data.artwork.MotionArtworkHlsState
 
 internal val GlassFill = Color.White.copy(alpha = 0.10f)
 internal val GlassBorder = Color.White.copy(alpha = 0.18f)
@@ -242,10 +248,8 @@ internal fun SeekBar(
                 val trackHeight = 4.dp.toPx()
                 val thumbRadius = 9.dp.toPx()
 
-                // La lÃ­nea queda abajo para dejar espacio a las ondas.
                 val centerY = size.height - 14.dp.toPx()
 
-                // El cÃ­rculo nunca se sale de los extremos de la barra.
                 val centerX = thumbRadius + fraction *
                     (size.width - thumbRadius * 2f)
 
@@ -299,14 +303,12 @@ private fun DrawScope.drawWaves(
 
     val segments = (length / 4.dp.toPx()).toInt().coerceAtLeast(8)
 
-    // Las ondas crecen a medida que la canciÃ³n avanza.
     val growth = (length / 160.dp.toPx()).coerceIn(0.25f, 1f)
 
     val twoPi = (2.0 * PI).toFloat()
 
     colors.take(3).forEachIndexed { index, color ->
 
-        // La amplitud "respira" a su propio ritmo.
         val breathe = 0.6f + 0.4f * sin(
             time * WAVE_BREATH_RATES[index] * 2f + index * 2.1f
         )
@@ -394,11 +396,32 @@ internal fun formatTime(ms: Long): String {
 @Composable
 internal fun CoverLayer(
     artworkUri: Uri?,
+    motionArtwork: MotionArtworkEntity?,
+    motionArtworkHlsState: MotionArtworkHlsState,
     fallbackColor: Color
 ) {
     val small = rememberArtworkImage(artworkUri, 192)
     val full = rememberArtworkImage(artworkUri, 1600, fullQuality = true)
-    val image = full ?: small
+    val currentImage = full ?: small
+
+    var lastValidImage by remember {
+        mutableStateOf<ImageBitmap?>(null)
+    }
+
+    LaunchedEffect(currentImage) {
+        if (currentImage != null) {
+            lastValidImage = currentImage
+        }
+    }
+
+    val image = currentImage ?: lastValidImage
+
+        val motionFile = remember(motionArtwork?.filePath) {
+        motionArtwork
+            ?.takeIf { it.format == "GIF" || it.format == "VIDEO" }
+            ?.let { File(it.filePath) }
+            ?.takeIf { it.exists() && it.length() > 0L }
+    }
 
     Box(
         modifier = Modifier
@@ -412,6 +435,57 @@ internal fun CoverLayer(
                 image = image,
                 modifier = Modifier.fillMaxSize()
             )
+when (val hlsState = motionArtworkHlsState) {
+
+    is MotionArtworkHlsState.Ready -> {
+        MotionArtworkHlsVideo(
+            playlistUrl = hlsState.playlistUrl,
+            streamKeys = hlsState.streamKeys,
+            modifier = Modifier
+                .fillMaxWidth()
+                .fillMaxHeight(0.66f)
+                .align(Alignment.TopCenter)
+        )
+    }
+
+    MotionArtworkHlsState.Loading -> {
+    }
+
+    MotionArtworkHlsState.Idle,
+    MotionArtworkHlsState.Unavailable,
+    is MotionArtworkHlsState.Failed -> {
+
+        if (motionFile != null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clipToBounds()
+            ) {
+                when (motionArtwork?.format) {
+                    "GIF" -> {
+                        MotionArtworkGif(
+                            filePath = motionFile.absolutePath,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .fillMaxHeight(0.66f)
+                                .align(Alignment.TopCenter)
+                        )
+                    }
+
+                    "VIDEO" -> {
+                        MotionArtworkVideo(
+                            filePath = motionFile.absolutePath,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .fillMaxHeight(0.66f)
+                                .align(Alignment.TopCenter)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
         } else {
             Icon(
                 imageVector = Icons.Filled.MusicNote,
@@ -421,7 +495,6 @@ internal fun CoverLayer(
             )
         }
 
-        // Capa difuminada que aparece poco a poco hacia abajo.
         if (small != null) {
             Box(
                 modifier = Modifier
@@ -458,14 +531,12 @@ internal fun CoverLayer(
 internal fun CoverBackdrop(
     image: ImageBitmap,
     modifier: Modifier = Modifier,
-    // QuÃ© parte de la pantalla (de arriba hacia abajo) ocupa la portada.
     coverHeightFraction: Float = 0.66f
 ) {
     Canvas(modifier = modifier) {
         val width = size.width
         val coverHeight = size.height * coverHeightFraction
 
-        // AmpliaciÃ³n "cubrir": llena el ancho y la zona de la portada.
         val scale = max(
             width / image.width,
             coverHeight / image.height
@@ -482,7 +553,6 @@ internal fun CoverBackdrop(
         val srcSize = IntSize(image.width, image.height)
         val dstSize = IntSize(dstWidth, dstHeight)
 
-        // Portada.
         clipRect(0f, 0f, width, coverHeight) {
             drawImage(
                 image = image,
@@ -493,7 +563,6 @@ internal fun CoverBackdrop(
             )
         }
 
-        // Reflejo hacia abajo, para rellenar el resto de la pantalla.
         withTransform({
             scale(
                 scaleX = 1f,
@@ -560,8 +629,6 @@ internal fun MarqueeTitle(
             offsetPx.snapTo(0f)
             scrolling = true
 
-            // Se recorre el tÃ­tulo completo mÃ¡s un espacio: al terminar, la
-            // segunda copia queda justo donde empezÃ³ la primera.
             val distance = fullWidth + gapPx
 
             offsetPx.animateTo(
@@ -583,7 +650,6 @@ internal fun MarqueeTitle(
             .onSizeChanged { containerWidth = it.width }
     ) {
 
-        // MediciÃ³n invisible del ancho real del tÃ­tulo.
         TitleText(
             text = text,
             modifier = Modifier
@@ -608,7 +674,6 @@ internal fun MarqueeTitle(
 
         } else {
 
-            // Quieto: si no cabe, termina en "...".
             TitleText(text = text, ellipsize = true)
         }
     }
@@ -621,6 +686,8 @@ internal fun CompactLyricsLayer(
     lyricsAnimationSettings: LyricsAnimationSettings,
     positionMs: () -> Long,
     onSeek: (Long) -> Unit,
+    seekRevision: Int,
+    isPlaying: Boolean,
     onRetry: () -> Unit,
     onDismiss: () -> Unit,
     topExtensionPx: Int,
@@ -638,6 +705,8 @@ internal fun CompactLyricsLayer(
             state = state,
             positionMs = positionMs,
             onSeek = onSeek,
+            seekRevision = seekRevision,
+            isPlaying = isPlaying,
             onRetry = onRetry,
             onDismiss = onDismiss,
             lyricsAnimationSettings = lyricsAnimationSettings,

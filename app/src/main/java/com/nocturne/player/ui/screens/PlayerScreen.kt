@@ -59,6 +59,9 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.padding
 import com.nocturne.player.lyrics.animation.LyricsAnimationSettings
+import com.nocturne.player.data.MotionArtworkEntity
+import com.nocturne.player.data.artwork.MotionArtworkHlsState
+import com.nocturne.player.ui.components.MotionArtworkHlsVideo
 
 @Composable
 fun PlayerScreen(
@@ -94,13 +97,18 @@ fun PlayerScreen(
     onVideoUnavailable: () -> Unit,
     onRequestLyrics: () -> Unit,
     onRetryLyrics: () -> Unit,
+    currentMotionArtwork: MotionArtworkEntity?,
+    motionArtworkHlsState: MotionArtworkHlsState,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
 
-    // VibraciÃ³n leve en los botones y marcada al cambiar de canciÃ³n.
+    var seekRevision by remember {
+        mutableIntStateOf(0)
+    }
+
     fun tick() {
         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
     }
@@ -109,7 +117,6 @@ fun PlayerScreen(
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
     }
 
-    // ---- Colores de la portada ----
 
     val dominant = rememberArtworkColor(playback.artworkUri)
     val scrimColor = lerp(dominant, Color.Black, 0.75f)
@@ -117,7 +124,6 @@ fun PlayerScreen(
 
     val palette = rememberArtworkPalette(playback.artworkUri)
 
-    // Colores de las ondas de la barra (mÃ¡ximo 3); los muy oscuros se aclaran.
     val waveColors = remember(palette) {
         palette
             .map {
@@ -127,9 +133,7 @@ fun PlayerScreen(
             .take(3)
     }
 
-    // ---- Estado de la pantalla ----
 
-    // PosiciÃ³n (0..1) donde el usuario arrastra la barra; null si no arrastra.
     var dragFraction by remember { mutableStateOf<Float?>(null) }
 
     var showQuality by remember { mutableStateOf(false) }
@@ -138,27 +142,21 @@ fun PlayerScreen(
     var immersiveLyrics by remember { mutableStateOf(false) }
     var showVideoOffsetDialog by remember { mutableStateOf(false) }
 
-    // Con una hoja abierta, o letras inmersivas, los gestos de la pantalla quedan desactivados.
     val anySheetOpen = showQuality || showQueue || immersiveLyrics
 
-    // Modo inmersivo: solo se ve la portada.
     var immersive by remember { mutableStateOf(false) }
 
     var screenWidthPx by remember { mutableIntStateOf(0) }
     var screenHeightPx by remember { mutableIntStateOf(0) }
 
-    // GeometrÃ­a del espacio reservado para las letras compactas.
     var compactLyricsTopPx by remember { mutableIntStateOf(0) }
     var compactLyricsHeightPx by remember { mutableIntStateOf(0) }
 
-    // Deslizar hacia abajo (cerrar) o hacia arriba (cola).
     var dragY by remember { mutableFloatStateOf(0f) }
     var rawDrag by remember { mutableFloatStateOf(0f) }
 
-    // Deslizar la portada hacia los lados.
     var coverDragX by remember { mutableFloatStateOf(0f) }
 
-    // InclinaciÃ³n del telÃ©fono (efecto de profundidad en la portada).
     var tiltX by remember { mutableFloatStateOf(0f) }
     var tiltY by remember { mutableFloatStateOf(0f) }
 
@@ -259,6 +257,8 @@ fun PlayerScreen(
 
         PlayerBackgroundLayer(
             artworkUri = playback.artworkUri,
+            motionArtwork = currentMotionArtwork,
+            motionArtworkHlsState = motionArtworkHlsState,
             scrimColor = scrimColor,
             palette = palette,
             isPlaying = playback.isPlaying,
@@ -366,7 +366,10 @@ fun PlayerScreen(
             lyricsAnimationSettings = lyricsAnimationSettings,
             state = lyricsState,
             positionMs = positionMs,
+            seekRevision = seekRevision,
+            isPlaying = playback.isPlaying,
             onSeek = { ms ->
+                seekRevision++
                 tick()
                 onSeek(ms)
             },
@@ -378,7 +381,6 @@ fun PlayerScreen(
             modifier = Modifier.fillMaxSize()
 )
 
-        // 6. Contenido.
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -386,7 +388,6 @@ fun PlayerScreen(
                 .navigationBarsPadding()
         ) {
 
-            // ---- Barra superior ----
 
             PlayerHeaderLayer(
                 album = playback.album,
@@ -417,7 +418,6 @@ fun PlayerScreen(
                         compactLyricsHeightPx = coordinates.size.height
                     }
             )
-                // ---- 3. Capa de controles del reproductor ----
                 PlayerControlsLayer(
                     playback = playback,
                     positionMs = positionMs,
@@ -491,7 +491,9 @@ fun PlayerScreen(
             lyricsState = lyricsState,
             lyricsAnimationSettings = lyricsAnimationSettings,
             positionMs = positionMs,
+            seekRevision = seekRevision,
             onSeek = { ms ->
+            seekRevision++
             tick()
             onSeek(ms)
              },

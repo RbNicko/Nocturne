@@ -12,7 +12,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 
-/** Translucent, softly reflective surface for the navigation capsule and mini player. */
 fun Modifier.liquidGlassSurface(shape: Shape): Modifier =
     this
         .shadow(

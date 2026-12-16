@@ -45,7 +45,6 @@ interface DailyPlayStatsDao {
         incrementPlayCount(trackId, date)
     }
 
-    // Top 15 de un día específico
     @Query("""
         SELECT * FROM daily_play_stats
         WHERE date = :date
@@ -56,7 +55,6 @@ interface DailyPlayStatsDao {
         date: String
     ): List<DailyPlayStatsEntity>
 
-    // Top 15 acumulado entre dos fechas
     @Query("""
         SELECT
             trackId,
@@ -72,7 +70,6 @@ interface DailyPlayStatsDao {
         endDate: String
     ): List<TrackPlayCount>
 
-    // Último día con actividad, sin superar la fecha actual
     @Query("""
         SELECT date FROM daily_play_stats
         WHERE date <= :currentDate

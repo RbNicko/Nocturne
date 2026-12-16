@@ -46,14 +46,23 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nocturne.player.PlaybackUiState
 import com.nocturne.player.ui.theme.*
+import androidx.compose.foundation.layout.height
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import com.nocturne.player.R
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.animation.core.spring
 
-// Una vuelta completa cada 12 segundos.
 private const val DEGREES_PER_SECOND = 30f
 
-/**
- * Portada circular que gira mientras suena la música.
- * Al pausar se queda en el ángulo en que estaba.
- */
 @Composable
 fun RotatingCover(
     artworkUri: Uri?,
@@ -82,7 +91,6 @@ fun RotatingCover(
         modifier = modifier
             .clip(CircleShape)
             .background(SurfaceDark)
-            // El ángulo se lee aquí dentro para no recomponer en cada frame.
             .graphicsLayer { rotationZ = angle },
         placeholder = {
             Icon(
@@ -94,11 +102,6 @@ fun RotatingCover(
     )
 }
 
-/**
- * Portada giratoria rodeada de un contorno que se va llenando con el
- * progreso de la canción, con el color principal de la carátula.
- * [progress] devuelve un valor entre 0 y 1.
- */
 @Composable
 fun NowPlayingOrb(
     artworkUri: Uri?,
@@ -139,7 +142,6 @@ fun NowPlayingOrb(
                     size.height - stroke
                 )
 
-                // Contorno base, tenue.
                 drawArc(
                     color = ringColor.copy(alpha = 0.25f),
                     startAngle = 0f,
@@ -152,7 +154,6 @@ fun NowPlayingOrb(
 
                val progressFraction = progress().coerceIn(0f, 1f)
 
-               // Halo suave que respira con la reproducción.
                drawArc(
                    color = ringColor.copy(alpha = 0.10f + pulse * 0.18f),
                    startAngle = -90f,
@@ -163,7 +164,6 @@ fun NowPlayingOrb(
                    style = Stroke(width = stroke + pulse * 2.dp.toPx(), cap = StrokeCap.Round)
                )
 
-               // Parte ya reproducida; el avance se consulta durante el dibujo.
                 drawArc(
                     color = ringColor,
                     startAngle = -90f,
@@ -182,7 +182,6 @@ fun NowPlayingOrb(
                )
                val sparkRadius = stroke * (0.62f + pulse * 0.18f)
 
-               // Halo concentrado y núcleo brillante en la punta del progreso.
                drawCircle(
                    color = ringColor.copy(alpha = 0.34f + pulse * 0.3f),
                    radius = sparkRadius * (2.1f + pulse * 0.45f),
@@ -210,75 +209,156 @@ fun NowPlayingOrb(
     }
 }
 
-/**
- * Mini reproductor alargado: portada giratoria, título, artista
- * y botón de pausa.
- */
 @Composable
 fun MiniPlayerBar(
     playback: PlaybackUiState,
+    miniPlayerEffect: String,
     onTogglePlayPause: () -> Unit,
+    onPreviousTrack: () -> Unit,
+    onNextTrack: () -> Unit,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Row(
+    val dragOffset = remember {
+        Animatable(0f)
+    }
+
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+
+    val dragThreshold = with(density) { 80.dp.toPx() }
+    val maxDragDistance = with(density) { 120.dp.toPx() }
+
+    val artworkColor = rememberArtworkColor(
+    artworkUri = playback.artworkUri,
+    fallback = Color.White
+)
+    Box(
         modifier = modifier
             .fillMaxWidth()
-           .liquidGlassSurface(CircleShape)
-            .clickable(onClick = onClick)
-            .padding(
-                start = 6.dp,
-                end = 10.dp,
-                top = 6.dp,
-                bottom = 6.dp
-            ),
-        verticalAlignment = Alignment.CenterVertically
+            .offset {
+                IntOffset(
+                    x = dragOffset.value.roundToInt(),
+                    y = 0
+                )
+            }
+            .pointerInput(onPreviousTrack, onNextTrack) {
+                detectHorizontalDragGestures(
+                onHorizontalDrag = { change, dragAmount ->
+                    change.consume()
+
+                    scope.launch {
+                        dragOffset.snapTo(
+                            (dragOffset.value + dragAmount)
+                                .coerceIn(-maxDragDistance, maxDragDistance)
+                        )
+                    }
+                },
+                    onDragEnd = {
+                        val distance = dragOffset.value
+
+                        when {
+                            distance <= -dragThreshold -> onNextTrack()
+                            distance >= dragThreshold -> onPreviousTrack()
+                        }
+
+                        scope.launch {
+                            dragOffset.animateTo(
+                                targetValue = 0f,
+                                animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                                    stiffness = Spring.StiffnessMedium
+                                )
+                            )
+                        }
+                    },
+                    onDragCancel = {
+                        scope.launch {
+                            dragOffset.animateTo(
+                                targetValue = 0f,
+                                animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                                    stiffness = Spring.StiffnessMedium
+                                )
+                            )
+                        }
+                    }
+                )
+            }
+            .liquidGlassSurface(CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.CenterStart
     ) {
-
-        RotatingCover(
-            artworkUri = playback.artworkUri,
+        MiniPlayerEffect(
+            effect = when (miniPlayerEffect) {
+                "WAVE" -> MiniPlayerEffectType.WAVE
+                "GLOW_WAVE" -> MiniPlayerEffectType.GLOW_WAVE
+                "PARTICLE_WAVE" -> MiniPlayerEffectType.PARTICLE_WAVE
+                "RAIN" -> MiniPlayerEffectType.RAIN
+                else -> MiniPlayerEffectType.NONE
+            },
             isPlaying = playback.isPlaying,
-            modifier = Modifier.size(48.dp)
+            color = artworkColor,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(60.dp)
         )
-
-        Spacer(modifier = Modifier.width(12.dp))
-
-        Column(
-            modifier = Modifier.weight(1f)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    start = 6.dp,
+                    end = 10.dp,
+                    top = 6.dp,
+                    bottom = 6.dp
+                ),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = playback.title,
-                color = TextPrimary,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+            RotatingCover(
+                artworkUri = playback.artworkUri,
+                isPlaying = playback.isPlaying,
+                modifier = Modifier.size(48.dp)
             )
 
-            Text(
-                text = playback.artist,
-                color = TextSecondary,
-                fontSize = 12.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
+            Spacer(modifier = Modifier.width(12.dp))
 
-        IconButton(onClick = onTogglePlayPause) {
-            Icon(
-                imageVector = if (playback.isPlaying) {
-                    Icons.Filled.Pause
-                } else {
-                    Icons.Filled.PlayArrow
-                },
-                contentDescription = if (playback.isPlaying) {
-                    "Pausar"
-                } else {
-                    "Reproducir"
-                },
-                tint = TextPrimary,
-                modifier = Modifier.size(28.dp)
-            )
+            Column(
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(
+                    text = playback.title,
+                    color = TextPrimary,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                Text(
+                    text = playback.artist,
+                    color = TextSecondary,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            IconButton(onClick = onTogglePlayPause) {
+                Icon(
+                    imageVector = if (playback.isPlaying) {
+                        Icons.Filled.Pause
+                    } else {
+                        Icons.Filled.PlayArrow
+                    },
+                    contentDescription = if (playback.isPlaying) {
+                        stringResource(R.string.action_pause)
+                    } else {
+                        stringResource(R.string.action_play)
+                    },
+                    tint = TextPrimary,
+                    modifier = Modifier.size(28.dp)
+                )
+            }
         }
     }
 }

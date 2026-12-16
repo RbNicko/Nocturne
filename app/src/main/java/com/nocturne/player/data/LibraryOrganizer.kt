@@ -31,7 +31,6 @@ object LibraryOrganizer {
             featuringSeparator
         }
 
-        // Se calcula una sola vez (antes se recalculaba por cada elemento).
         val mainArtist = getMainArtist(track)
 
         return separator
@@ -42,19 +41,14 @@ object LibraryOrganizer {
             .distinctBy { it.lowercase() }
     }
 
-    // Versión corta: calcula los álbumes por su cuenta.
     fun getArtists(tracks: List<AudioTrack>): List<ArtistInfo> =
         getArtists(tracks, getAlbums(tracks))
 
-    // Versión que reutiliza los álbumes ya calculados.
     fun getArtists(
         tracks: List<AudioTrack>,
         albums: List<AlbumInfo>
     ): List<ArtistInfo> {
 
-        // Artistas invitados de cada álbum (en minúsculas), calculados una
-        // sola vez. Antes se repetía el trabajo de separar nombres con
-        // expresiones regulares por cada combinación artista × álbum.
         val featuredByAlbum: List<Set<String>> = albums.map { album ->
             album.tracks
                 .flatMap { getFeaturedArtists(it) }

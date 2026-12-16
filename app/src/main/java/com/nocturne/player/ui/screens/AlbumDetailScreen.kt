@@ -17,12 +17,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nocturne.player.R
 import com.nocturne.player.data.AlbumInfo
 import com.nocturne.player.data.AudioTrack
+import com.nocturne.player.data.MotionArtworkEntity
 import com.nocturne.player.ui.theme.*
 import com.nocturne.player.ui.components.AlbumArt
 import com.nocturne.player.ui.components.StarfieldBackground
@@ -32,6 +36,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+
 
 @Composable
 fun AlbumDetailScreen(
@@ -44,8 +51,15 @@ fun AlbumDetailScreen(
     onPlayTrack: (Int) -> Unit,
     isTrackFavorite: (AudioTrack) -> Boolean,
     onTrackFavorite: (AudioTrack) -> Unit,
+    motionArtworkItems: List<MotionArtworkEntity>,
+    isMotionArtworkLoading: Boolean,
+    motionArtworkImportError: String?,
+    onImportMotionArtwork: () -> Unit,
+    onSetPrimaryMotionArtwork: (Long) -> Unit,
+    onDeleteMotionArtwork: (Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val artworkUri = album.tracks.firstOrNull()?.uri
 
     var showTextColorMenu by remember { mutableStateOf(false) }
@@ -75,14 +89,9 @@ fun AlbumDetailScreen(
 
         item {
 
-            // CONTENIDO DEL ÁLBUM
-
             Column(
                 modifier = Modifier.fillMaxWidth()
             ) {
-
-
-            // BANNER INMERSIVO DEL ÁLBUM
 
                 Box(
                     modifier = Modifier
@@ -90,7 +99,6 @@ fun AlbumDetailScreen(
                         .height(450.dp)
                 ) {
 
-                // PORTADA
                 AlbumArt(
                     artworkUri = artworkUri,
                     modifier = Modifier.fillMaxSize(),
@@ -98,7 +106,6 @@ fun AlbumDetailScreen(
                     fullQuality = true
                 )
 
-                // TRANSICIÓN DE LA PORTADA AL FONDO
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -117,7 +124,6 @@ fun AlbumDetailScreen(
                         )
                 )
 
-                // REGRESAR
                 IconButton(
                     onClick = onBack,
                     modifier = Modifier
@@ -126,13 +132,12 @@ fun AlbumDetailScreen(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Volver",
+                        contentDescription = stringResource(R.string.action_back),
                         tint = TextPrimary
                     )
                 }
 
 
-                // OPCIONES DE COLOR DEL TEXTO
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
@@ -143,7 +148,7 @@ fun AlbumDetailScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Filled.MoreVert,
-                            contentDescription = "Opciones de color",
+                            contentDescription = stringResource(R.string.album_color_options),
                             tint = TextPrimary
                         )
                     }
@@ -161,7 +166,7 @@ fun AlbumDetailScreen(
                                             .background(Color.White, CircleShape)
                                     )
                                     Spacer(modifier = Modifier.width(12.dp))
-                                    Text("Texto blanco")
+                                    Text(stringResource(R.string.album_white_text))
                                 }
                             },
                             onClick = {
@@ -179,7 +184,7 @@ fun AlbumDetailScreen(
                                             .background(Color(0xFF101010), CircleShape)
                                     )
                                     Spacer(modifier = Modifier.width(12.dp))
-                                    Text("Texto negro")
+                                    Text(stringResource(R.string.album_black_text))
                                 }
                             },
                             onClick = {
@@ -190,8 +195,6 @@ fun AlbumDetailScreen(
                     }
                 }
 
-
-                // INFORMACIÓN DEL ÁLBUM
                 Column(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
@@ -219,7 +222,6 @@ fun AlbumDetailScreen(
 
                     Spacer(modifier = Modifier.height(7.dp))
 
-                    // METADATA
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(
@@ -239,12 +241,12 @@ fun AlbumDetailScreen(
                         )
 
                         AlbumMetadataItem(
-                            value = album.audioQuality,
+                            value = album.audioQuality(context),
                             color = albumTextColor,
                         )
 
                         AlbumMetadataItem(
-                            value = album.audioFormat,
+                            value = album.audioFormat(context),
                             color = albumTextColor,
                         )
                     }
@@ -252,8 +254,6 @@ fun AlbumDetailScreen(
             }
 
     Spacer(modifier = Modifier.height(3.dp))
-
-    // BOTONES DEL ÁLBUM
 
     Row(
         modifier = Modifier
@@ -263,7 +263,6 @@ fun AlbumDetailScreen(
         verticalAlignment = Alignment.CenterVertically
     ) {
 
-        // ALEATORIO
 
         FilledIconButton(
             onClick = onShuffle,
@@ -276,14 +275,13 @@ fun AlbumDetailScreen(
         ) {
             Icon(
                 imageVector = Icons.Filled.Shuffle,
-                contentDescription = "Reproducción aleatoria",
+                contentDescription = stringResource(R.string.album_shuffle),
                 modifier = Modifier.size(23.dp)
             )
         }
 
         Spacer(modifier = Modifier.width(28.dp))
 
-        // REPRODUCIR
 
         FilledIconButton(
             onClick = onPlay,
@@ -296,14 +294,13 @@ fun AlbumDetailScreen(
         ) {
             Icon(
                 imageVector = Icons.Filled.PlayArrow,
-                contentDescription = "Reproducir álbum",
+                contentDescription = stringResource(R.string.album_play),
                 modifier = Modifier.size(32.dp)
             )
         }
 
         Spacer(modifier = Modifier.width(28.dp))
 
-        // FAVORITO
 
         FilledIconButton(
             onClick = onFavorite,
@@ -320,14 +317,13 @@ fun AlbumDetailScreen(
                 } else {
                     Icons.Filled.FavoriteBorder
                 },
-                contentDescription = "Favorito",
+                contentDescription = stringResource(R.string.album_favorite),
                 modifier = Modifier.size(23.dp)
             )
         }
     }
         Spacer(modifier = Modifier.height(28.dp))
 
-                    // LISTA DE CANCIONES
 
                     Row(
                         modifier = Modifier
@@ -337,15 +333,14 @@ fun AlbumDetailScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = "CANCIONES",
+                            text = stringResource(R.string.songs_upper),
                             color = TextPrimary,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold
                         )
 
-                        // ESPACIO RESERVADO PARA ORGANIZAR
                         Text(
-                            text = "ORGANIZAR",
+                            text = stringResource(R.string.organize_upper),
                             color = TextSecondary,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Medium
@@ -367,6 +362,129 @@ fun AlbumDetailScreen(
                            )
                        }
                    }
+                   Spacer(modifier = Modifier.height(28.dp))
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.album_motion_artwork),
+                            color = TextPrimary,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        Text(
+                            text = if (isMotionArtworkLoading) {
+                                stringResource(R.string.album_motion_loading)
+                            } else {
+                                stringResource(
+                                    R.string.album_motion_available,
+                                    motionArtworkItems.size
+                                )
+                            },
+                            color = TextSecondary,
+                            fontSize = 12.sp
+                        )
+
+                        motionArtworkImportError?.let { error ->
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            Text(
+                                text = error,
+                                color = Color(0xFFFF6B6B),
+                                fontSize = 12.sp
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        OutlinedButton(
+                            onClick = onImportMotionArtwork,
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !isMotionArtworkLoading
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Add,
+                                contentDescription = null
+                            )
+
+                            Spacer(modifier = Modifier.width(8.dp))
+
+                            Text(stringResource(R.string.album_import_animation))
+                        }
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        if (motionArtworkItems.isEmpty()) {
+                            Text(
+                                text = stringResource(R.string.album_no_animations),
+                                color = TextSecondary,
+                                fontSize = 12.sp
+                            )
+                        } else {
+                            motionArtworkItems.forEach { artwork ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Text(
+                                            text = artwork.format,
+                                            color = TextPrimary,
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Medium
+                                        )
+
+                                        Text(
+                                            text = "${artwork.fileSize / 1024} KB",
+                                            color = TextSecondary,
+                                            fontSize = 12.sp
+                                        )
+                                    }
+                                    if (artwork.isPrimary) {
+                                        Text(
+                                            text = stringResource(R.string.album_primary),
+                                            color = TextPrimary,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    } else {
+                                        TextButton(
+                                            onClick = {
+                                                onSetPrimaryMotionArtwork(artwork.id)
+                                            }
+                                        ) {
+                                            Text(
+                                                text = stringResource(R.string.album_make_primary),
+                                                color = TextPrimary,
+                                                fontSize = 11.sp
+                                            )
+                                        }
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            onDeleteMotionArtwork(artwork.id)
+                                        }
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Delete,
+                                            contentDescription = stringResource(R.string.album_delete_animation),
+                                            tint = TextSecondary
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

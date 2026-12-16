@@ -49,12 +49,6 @@ import com.nocturne.player.ui.theme.SurfaceDark
 import com.nocturne.player.ui.theme.TextPrimary
 import com.nocturne.player.ui.theme.TextSecondary
 
-/**
- * Hoja que sube desde abajo con un fondo oscuro y ligeramente translúcido.
- * Se cierra tocando fuera, deslizándola hacia abajo o con el gesto de atrás.
- *
- * Se usa dentro de un Box: la hoja se pega a la parte inferior de ese Box.
- */
 @Composable
 fun BoxScope.GlassSheet(
     visible: Boolean,
@@ -67,7 +61,6 @@ fun BoxScope.GlassSheet(
 ) {
     BackHandler(enabled = visible, onBack = onDismiss)
 
-    // Fondo que oscurece lo que hay detrás; tocarlo cierra la hoja.
     AnimatedVisibility(
         visible = visible,
         enter = fadeIn(),
@@ -123,13 +116,9 @@ private fun SheetPanel(
             .onSizeChanged { panelHeightPx = it.height }
             .graphicsLayer { translationY = dragY }
             .clip(shape)
-            // Oscuro y algo translúcido: deja intuir lo que hay detrás.
             .background(SurfaceDark.copy(alpha = 0.90f))
             .border(1.dp, Color.White.copy(alpha = 0.08f), shape)
-            // Evita que tocar la hoja cierre el fondo.
             .pointerInput(Unit) { detectTapGestures { } }
-            // Los hijos con scroll reciben primero los gestos; aquí llegan
-            // los arrastres sobre la cabecera o sobre zonas sin scroll.
             .draggable(
                 state = dragState,
                 orientation = Orientation.Vertical,
@@ -148,7 +137,6 @@ private fun SheetPanel(
             .navigationBarsPadding()
     ) {
 
-        // Asa
         Box(
             modifier = Modifier
                 .padding(top = 10.dp)

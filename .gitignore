@@ -24,3 +24,13 @@ Thumbs.db
 
 # Datos locales de Nocturne
 db_check/
+
+# Copias y archivos temporales
+*.bak
+*.before-*
+lyrics-debug.txt
+
+# Firma de release
+keystore.properties
+*.jks
+*.keystore

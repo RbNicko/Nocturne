@@ -11,6 +11,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import com.nocturne.player.PlaybackUiState
+import com.nocturne.player.R
 import com.nocturne.player.QueueItem
 import com.nocturne.player.data.AudioQualityInfo
 import com.nocturne.player.data.LyricsUiState
@@ -25,6 +26,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.nocturne.player.lyrics.animation.LyricsAnimationSettings
 
@@ -37,6 +39,7 @@ internal fun BoxScope.OverlayLayer(
     lyricsState: LyricsUiState,
     lyricsAnimationSettings: LyricsAnimationSettings,
     positionMs: () -> Long,
+    seekRevision: Int,
     onSeek: (Long) -> Unit,
     onRetryLyrics: () -> Unit,
     onDismissLyrics: () -> Unit,
@@ -85,11 +88,11 @@ internal fun BoxScope.OverlayLayer(
                         (totalHeight - topExtensionPx).coerceAtLeast(1f)
 
                     val topFadeEnd =
-                        ((topExtensionPx + contentHeight * 0.12f) /
+                        ((topExtensionPx + contentHeight * 0.18f) /
                             totalHeight).coerceIn(0f, 1f)
 
                     val bottomFadeStart =
-                        ((topExtensionPx + contentHeight * 0.84f) /
+                        ((topExtensionPx + contentHeight * 0.78f) /
                             totalHeight).coerceIn(topFadeEnd, 1f)
 
                     drawRect(
@@ -115,6 +118,8 @@ internal fun BoxScope.OverlayLayer(
                     lyricsAnimationSettings = lyricsAnimationSettings,
                     state = lyricsState,
                     positionMs = positionMs,
+                    seekRevision = seekRevision,
+                    isPlaying = playback.isPlaying,
                     onSeek = onSeek,
                     onRetry = onRetryLyrics,
                     onDismiss = onDismissLyrics,
@@ -128,7 +133,7 @@ internal fun BoxScope.OverlayLayer(
     GlassSheet(
         visible = showQuality,
         onDismiss = onDismissQuality,
-        title = "Calidad de audio",
+        title = stringResource(R.string.audio_quality_title),
         subtitle = volumeText,
         heightFraction = 0.74f
     ) {
@@ -141,19 +146,18 @@ internal fun BoxScope.OverlayLayer(
     GlassSheet(
         visible = showQueue,
         onDismiss = onDismissQueue,
-        title = "Cola de reproducción",
+        title = stringResource(R.string.queue_title),
         subtitle = if (queue.isEmpty()) {
             null
         } else if (playback.shuffle) {
-            "${queue.size} en la cola · aleatorio"
+            stringResource(R.string.queue_count_random, queue.size)
         } else {
-            "${queue.size} en la cola"
+            stringResource(R.string.queue_count, queue.size)
         },
         heightFraction = 0.80f
     ) {
         QueueContent(
             queue = queue,
-            // Con el modo aleatorio el orden lo decide el reproductor.
             playNextEnabled = !playback.shuffle,
             onPlayItem = {
                 onTick()

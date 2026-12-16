@@ -50,7 +50,7 @@ import com.nocturne.player.ui.screens.LibraryScreen
 import com.nocturne.player.ui.screens.PlayerScreen
 import com.nocturne.player.ui.screens.SettingsScreen
 import com.nocturne.player.ui.theme.*
-
+import androidx.compose.ui.platform.LocalDensity
 
 class MainActivity : ComponentActivity() {
 
@@ -59,8 +59,6 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // La app dibuja detrás de las barras del sistema (necesario para que
-        // la pantalla de reproducción ocupe toda la pantalla).
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(
                 android.graphics.Color.TRANSPARENT
@@ -81,10 +79,8 @@ class MainActivity : ComponentActivity() {
 fun NocturneApp(vm: NocturneViewModel) {
 
     val libraryListState = rememberLazyListState()
-    // Keep the artist detail scroll position while an album detail is open.
     val artistDetailListState = rememberLazyListState()
 
-    // Controla cuánto está oculta la cápsula de navegación según el scroll.
     val capsuleState = rememberCapsuleScrollState()
 
     val favoriteTracks by vm.favoriteTracks.collectAsState()
@@ -100,16 +96,13 @@ fun NocturneApp(vm: NocturneViewModel) {
     val queue by vm.queue.collectAsState()
     val videoState by vm.videoPlaybackState.collectAsState()
 
-    // Copias locales para que Kotlin pueda comprobar que no son nulas.
     val selectedArtist = vm.selectedArtist
     val selectedAlbum = vm.selectedAlbum
 
-    // Canción que está sonando, su calidad de audio y si es favorita.
     val currentTrack = remember(playback.mediaId, vm.tracks) {
         vm.tracks.firstOrNull { it.id.toString() == playback.mediaId }
     }
 
-    // Calidad real del archivo (frecuencia, bits...), leída del propio archivo.
     val context = LocalContext.current
 
     val qualityInfo by produceState<AudioQualityInfo?>(
@@ -123,13 +116,12 @@ fun NocturneApp(vm: NocturneViewModel) {
         }
     }
 
-    // Mientras se lee, se muestra lo que ya sabíamos de la canción.
     val fallbackQualityLabel = currentTrack
         ?.let { listOfNotNull(it.audioQuality, it.audioFormat) }
         ?.joinToString(" • ")
         ?.takeIf { it.isNotBlank() }
 
-    val qualityLabel = qualityInfo?.shortLabel ?: fallbackQualityLabel
+    val qualityLabel = qualityInfo?.shortLabel(context) ?: fallbackQualityLabel
 
     val currentIsFavorite = favoriteTracks.any {
         it.itemId == playback.mediaId
@@ -141,6 +133,29 @@ fun NocturneApp(vm: NocturneViewModel) {
         ) { granted ->
             vm.onPermissionResult(granted)
         }
+
+    val motionArtworkPickerLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
+        val album = vm.selectedAlbum ?: return@rememberLauncherForActivityResult
+
+        val artworks = uris.mapNotNull { uri ->
+            val mimeType = context.contentResolver.getType(uri)
+
+            val format = when (mimeType) {
+                "image/gif" -> "GIF"
+                "video/mp4", "video/webm" -> "VIDEO"
+                else -> null
+            }
+
+            format?.let { uri to it }
+        }
+
+        vm.importMotionArtworks(
+            artworks = artworks,
+            album = album
+        )
+    }
 
     val appContext = LocalContext.current.applicationContext
     val videoPreferences = remember {
@@ -156,8 +171,6 @@ fun NocturneApp(vm: NocturneViewModel) {
                 ?.let(Uri::parse)
         )
     }
-    // Se almacena por canción junto a la fuente de video. Positivo retrasa
-    // el video respecto al audio; negativo lo adelanta.
     var selectedVideoOffsetMs by remember(playback.mediaId) {
         mutableStateOf(
             playback.mediaId
@@ -219,7 +232,7 @@ fun NocturneApp(vm: NocturneViewModel) {
             vm.pauseVideo()
         }
     }
-    
+
     LaunchedEffect(
     videoMode,
     selectedVideoUri,
@@ -248,7 +261,6 @@ fun NocturneApp(vm: NocturneViewModel) {
         vm.goBack()
     }
 
-    // Al cambiar de pantalla, la cápsula vuelve a mostrarse.
     LaunchedEffect(
         vm.selectedTab,
         selectedArtist,
@@ -280,7 +292,6 @@ fun NocturneApp(vm: NocturneViewModel) {
                     .nestedScroll(capsuleState.connection)
             ) {
 
-                // CONTENIDO DE LAS PANTALLAS
 
                 if (selectedAlbum != null) {
 
@@ -301,6 +312,20 @@ fun NocturneApp(vm: NocturneViewModel) {
                         },
                         onTrackFavorite = { track ->
                             vm.toggleTrackFavorite(track)
+                        },
+                        motionArtworkItems = vm.motionArtworkItems,
+                        isMotionArtworkLoading = vm.isMotionArtworkLoading,
+                        motionArtworkImportError = vm.motionArtworkImportError,
+                        onImportMotionArtwork = {
+                            motionArtworkPickerLauncher.launch(
+                                arrayOf("image/gif", "video/mp4", "video/webm")
+                            )
+                        },
+                        onSetPrimaryMotionArtwork = { id ->
+                            vm.setPrimaryMotionArtwork(id, selectedAlbum)
+                        },
+                        onDeleteMotionArtwork = { id ->
+                            vm.deleteMotionArtwork(id, selectedAlbum)
                         },
                         modifier = Modifier
                     )
@@ -340,8 +365,6 @@ fun NocturneApp(vm: NocturneViewModel) {
 
                     when (vm.selectedTab) {
 
-                        // INICIO
-
                         0 -> HomeScreen(
                             topTracks = vm.topTracks,
                             recentTracks = recentTracks,
@@ -361,8 +384,6 @@ fun NocturneApp(vm: NocturneViewModel) {
                             modifier = Modifier.padding(padding)
                         )
 
-                        // BIBLIOTECA
-
                         1 -> LibraryScreen(
                             tracks = vm.tracks,
                             listState = libraryListState,
@@ -374,6 +395,16 @@ fun NocturneApp(vm: NocturneViewModel) {
                             },
                             onTrackClick = { list, index ->
                                 vm.playTracks(list, index)
+                            },
+                            onShuffleClick = { list ->
+                                vm.playTracks(
+                                    tracks = list,
+                                    startIndex = list.indices.random(),
+                                    shuffle = true
+                                )
+                            },
+                            fabBottomOffset = with(LocalDensity.current) {
+                                (capsuleState.heightPx - capsuleState.hiddenPx).toDp()
                             },
                             onArtistClick = { artist ->
                                 vm.openArtist(artist)
@@ -396,7 +427,6 @@ fun NocturneApp(vm: NocturneViewModel) {
                             modifier = Modifier.padding(padding)
                         )
 
-                        // AJUSTES
 
                         2 -> if (vm.showExcludedFolders) {
 
@@ -427,6 +457,10 @@ fun NocturneApp(vm: NocturneViewModel) {
                                 onMiniLyricsPreviewChange = {
                                     vm.updateMiniLyricsPreviewEnabled(it)
                                 },
+                                miniPlayerEffect = vm.miniPlayerEffect,
+                                onMiniPlayerEffectChange = {
+                                    vm.updateMiniPlayerEffect(it)
+                                },
                                 lyricsAnimationSettings = vm.lyricsAnimationSettings,
                                 onLyricsAnimationSettingsChange = {
                                     vm.updateLyricsAnimationSettings(it)
@@ -446,8 +480,6 @@ fun NocturneApp(vm: NocturneViewModel) {
                     }
                 }
 
-                // CÁPSULA FLOTANTE (se oculta mientras está abierto el reproductor)
-
                 if (!vm.showPlayer) {
 
                     NavCapsule(
@@ -464,6 +496,7 @@ fun NocturneApp(vm: NocturneViewModel) {
                         },
                         scrollState = capsuleState,
                         playback = playback,
+                        miniPlayerEffect = vm.miniPlayerEffect,
                         positionMs = { vm.positionMs },
                         onTogglePlayPause = { vm.togglePlayPause() },
                         onPreviousTrack = { vm.previousTrack() },
@@ -473,7 +506,6 @@ fun NocturneApp(vm: NocturneViewModel) {
                     )
                 }
 
-                // PANTALLA DE REPRODUCCIÓN
 
                 AnimatedVisibility(
                     visible = vm.showPlayer,
@@ -483,6 +515,8 @@ fun NocturneApp(vm: NocturneViewModel) {
 
                     PlayerScreen(
                         playback = playback,
+                        currentMotionArtwork = vm.currentMotionArtwork,
+                        motionArtworkHlsState = vm.motionArtworkHlsState,
                         positionMs = { vm.positionMs },
                         qualityLabel = qualityLabel,
                         qualityInfo = qualityInfo,

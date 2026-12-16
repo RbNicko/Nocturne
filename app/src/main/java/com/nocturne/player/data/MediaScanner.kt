@@ -5,20 +5,18 @@ import android.content.Context
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import com.nocturne.player.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 
 suspend fun loadAudioTracks(
     context: Context,
-    // Rutas relativas (con "/" al final) cuyas canciones se omiten.
     excludedFolders: Set<String> = emptySet()
 ): List<AudioTrack> = withContext(Dispatchers.IO) {
 
     val collection = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
 
-    // Android 10 o superior entrega la carpeta ya lista (RELATIVE_PATH).
-    // En versiones anteriores hay que sacarla de la ruta completa (DATA).
     val usesRelativePath = Build.VERSION.SDK_INT >= 29
 
     val pathColumnName = if (usesRelativePath) {
@@ -100,7 +98,6 @@ suspend fun loadAudioTracks(
 
         while (cursor.moveToNext()) {
 
-            // Carpeta de la canción, relativa al almacenamiento.
             val rawPath = cursor.getString(pathColumn).orEmpty()
 
             val relativePath = if (usesRelativePath) {
@@ -121,13 +118,13 @@ suspend fun loadAudioTracks(
             val id = cursor.getLong(idColumn)
 
             val title = cursor.getString(titleColumn)
-                ?: "Título desconocido"
+                ?: context.getString(R.string.unknown_title)
 
             val artist = cursor.getString(artistColumn)
-                ?: "Artista desconocido"
+                ?: context.getString(R.string.unknown_artist)
 
             val album = cursor.getString(albumColumn)
-                ?: "Álbum desconocido"
+                ?: context.getString(R.string.unknown_album)
 
             val duration = cursor.getLong(durationColumn)
 
@@ -160,8 +157,6 @@ suspend fun loadAudioTracks(
             val composer = cursor.getString(composerColumn)
                 ?.takeIf { it.isNotBlank() }
 
-            // Los 16 bits inferiores contienen la pista.
-            // Los 16 bits superiores contienen el disco.
             val trackValue = cursor.getInt(trackColumn)
 
             val trackNumber = (trackValue and 0xFFFF)

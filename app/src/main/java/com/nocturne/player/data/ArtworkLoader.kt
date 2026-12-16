@@ -15,10 +15,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 
-object ArtworkLoader {
+data class ArtworkDimensions(
+    val width: Int,
+    val height: Int
+)
 
-   // Mantiene más portadas de Home durante la sesión sin reservar un tamaño
-   // fijo que pueda superar el heap disponible en dispositivos modestos.
+object ArtworkLoader {
    private val bitmapCache = object : LruCache<String, Bitmap>(
        (Runtime.getRuntime().maxMemory() / 1024 / 6)
            .coerceAtMost(48L * 1024L)
@@ -80,13 +82,6 @@ object ArtworkLoader {
         }
     }
 
-    /**
-     * Carga la portada en alta calidad, para mostrarla a pantalla completa.
-     *
-     * Se prefiere la imagen incrustada en el archivo de audio (la original).
-     * La miniatura que entrega el sistema suele venir reducida y se ve
-     * pixelada al ampliarla.
-     */
     suspend fun loadFull(
         context: Context,
         uri: Uri,
@@ -107,8 +102,6 @@ object ArtworkLoader {
             return@withContext null
         }
 
-        // Si la imagen original es mucho más grande de lo necesario,
-        // se reduce un poco para no gastar memoria de más.
         val result = if (original.width > maxPx * 5 / 4) {
             val height = (original.height.toLong() * maxPx / original.width)
                 .toInt()
@@ -123,7 +116,6 @@ object ArtworkLoader {
         result
     }
 
-    // Palette necesita un bitmap normal, no "hardware".
     private fun toSoftware(bitmap: Bitmap): Bitmap =
         if (bitmap.config == Bitmap.Config.HARDWARE) {
             bitmap.copy(Bitmap.Config.ARGB_8888, false) ?: bitmap
@@ -131,13 +123,8 @@ object ArtworkLoader {
             bitmap
         }
 
-    // Colores característicos por canción (lista vacía = sin portada).
     private val paletteCache = ConcurrentHashMap<String, List<Int>>()
 
-    /**
-     * Varios colores de la portada, de los más vivos a los más oscuros.
-     * Sirven para el humo animado de la pantalla de reproducción.
-     */
     suspend fun paletteColors(
         context: Context,
         uri: Uri
@@ -267,37 +254,46 @@ object ArtworkLoader {
             median > 0.179
         }
 
-    suspend fun dominantColor(
-        context: Context,
-        uri: Uri
-    ): Color? = withContext(Dispatchers.Default) {
 
-        val key = uri.toString()
+suspend fun dominantColor(
+    context: Context,
+    uri: Uri
+): Color? = withContext(Dispatchers.Default) {
 
-        colorCache[key]?.let { cached ->
-            return@withContext if (cached == 0) {
-                null
-            } else {
-                Color(cached)
-            }
-        }
+    val key = uri.toString()
 
-        val bitmap = load(context, uri, 128)
-
-        val rgb = bitmap?.let { original ->
-            val palette = Palette.from(toSoftware(original))
-                .maximumColorCount(16)
-                .generate()
-
-            palette.vibrantSwatch?.rgb ?: palette.dominantSwatch?.rgb
-        }
-
-        colorCache[key] = rgb ?: 0
-
-        rgb?.let { Color(it) }
+    colorCache[key]?.let { cached ->
+        return@withContext Color(cached)
     }
 
-    // Android 10 o superior: el sistema entrega la miniatura ya lista.
+    val bitmap = load(context, uri, 128)
+
+    val rgb = bitmap?.let { original ->
+        val palette = Palette.from(toSoftware(original))
+            .maximumColorCount(24)
+            .generate()
+
+        val candidates = palette.swatches
+            .filter { swatch ->
+                val hsl = swatch.hsl
+                val saturation = hsl[1]
+                val lightness = hsl[2]
+
+                saturation >= 0.18f &&
+                    lightness >= 0.12f &&
+                    lightness <= 0.88f
+            }
+
+        candidates.maxByOrNull { swatch ->
+            swatch.population * (0.5f + swatch.hsl[1])
+        }?.rgb ?: android.graphics.Color.WHITE
+    }
+
+    colorCache[key] = rgb ?: android.graphics.Color.WHITE
+
+    rgb?.let { Color(it) } ?: Color.White
+}
+
     private fun loadFromThumbnail(
         context: Context,
         uri: Uri,
@@ -316,8 +312,6 @@ object ArtworkLoader {
         }
     }
 
-    // Respaldo (y única opción en Android 9 o inferior):
-    // lee la imagen incrustada en el propio archivo de audio.
     private fun loadFromEmbeddedPicture(
         context: Context,
         uri: Uri,
@@ -342,7 +336,6 @@ object ArtworkLoader {
         }
     }
 
-    // Decodifica reduciendo la imagen para no gastar memoria de más.
     private fun decodeSampled(bytes: ByteArray, targetPx: Int): Bitmap? {
         val bounds = BitmapFactory.Options().apply {
             inJustDecodeBounds = true
@@ -364,5 +357,45 @@ object ArtworkLoader {
         }
 
         return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+    }
+
+    suspend fun getOriginalDimensions(
+        context: Context,
+        uri: Uri
+    ): ArtworkDimensions? = withContext(loaderDispatcher) {
+
+        val retriever = MediaMetadataRetriever()
+
+        try {
+            retriever.setDataSource(context, uri)
+
+            val bytes = retriever.embeddedPicture
+                ?: return@withContext null
+
+            val options = BitmapFactory.Options().apply {
+                inJustDecodeBounds = true
+            }
+
+            BitmapFactory.decodeByteArray(
+                bytes,
+                0,
+                bytes.size,
+                options
+            )
+
+            if (options.outWidth <= 0 || options.outHeight <= 0) {
+                return@withContext null
+            }
+
+            ArtworkDimensions(
+                width = options.outWidth,
+                height = options.outHeight
+            )
+
+        } catch (e: Exception) {
+            null
+        } finally {
+            retriever.release()
+        }
     }
 }

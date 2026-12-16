@@ -6,15 +6,13 @@ import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.os.Build
 import android.provider.OpenableColumns
+import com.nocturne.player.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.BufferedInputStream
 import java.io.InputStream
 import java.util.concurrent.ConcurrentHashMap
 
-/**
- * Calidad real de un archivo de audio, leída del propio archivo.
- */
 data class AudioQualityInfo(
     val codec: String,
     val lossless: Boolean,
@@ -25,39 +23,34 @@ data class AudioQualityInfo(
     val fileSizeBytes: Long?
 ) {
 
-    // "Hi-Res": sin pérdida y por encima de la calidad de un CD (16 bit / 44,1 kHz).
     val isHiRes: Boolean
         get() = lossless &&
             ((bitDepth ?: 0) > 16 || (sampleRateHz ?: 0) > 44_100)
 
-    val categoryLabel: String
-        get() = when {
-            isHiRes -> "Hi-Res Lossless"
-            lossless -> "Lossless"
-            else -> "Con pérdida"
+    fun categoryLabel(context: Context): String = when {
+        isHiRes -> context.getString(R.string.audio_quality_hires_lossless)
+        lossless -> context.getString(R.string.audio_quality_lossless)
+        else -> context.getString(R.string.audio_lossy)
+    }
+
+    fun shortLabel(context: Context): String {
+        if (!lossless) {
+            val bitrate = bitrateKbps?.let { "$it kbps" }
+            return listOfNotNull(codec, bitrate).joinToString(" • ")
         }
 
-    /** Texto corto para la etiqueta del reproductor. */
-    val shortLabel: String
-        get() {
-            if (!lossless) {
-                val bitrate = bitrateKbps?.let { "$it kbps" }
-                return listOfNotNull(codec, bitrate).joinToString(" • ")
-            }
+        val rate = sampleRateHz?.let { formatKhz(it) }
 
-            val rate = sampleRateHz?.let { formatKhz(it) }
-
-            val detail = when {
-                bitDepth != null && rate != null -> "$bitDepth/${rate}kHz"
-                rate != null -> "${rate}kHz"
-                else -> codec
-            }
-
-            return "$categoryLabel • $detail"
+        val detail = when {
+            bitDepth != null && rate != null -> "$bitDepth/${rate}kHz"
+            rate != null -> "${rate}kHz"
+            else -> codec
         }
+
+        return "${categoryLabel(context)} • $detail"
+    }
 }
 
-/** 44100 -> "44.1", 48000 -> "48", 96000 -> "96". */
 fun formatKhz(hz: Int): String =
     (hz / 1000.0).toString().trimEnd('0').trimEnd('.')
 
@@ -79,7 +72,6 @@ object AudioQualityReader {
         info
     }
 
-    // Lo poco que sabemos si no se pudo leer el archivo.
     private fun fallback(track: AudioTrack) = AudioQualityInfo(
         codec = track.audioFormat ?: "Audio",
         lossless = track.audioQuality?.contains(
@@ -101,7 +93,6 @@ object AudioQualityReader {
         context.contentResolver.openInputStream(track.uri)?.use { raw ->
             val input = BufferedInputStream(raw, 8192)
 
-            // Si el archivo empieza con una etiqueta ID3, se salta.
             input.mark(16)
             val id3 = ByteArray(10)
 
@@ -125,17 +116,12 @@ object AudioQualityReader {
         return flacOrWav ?: readWithExtractor(context, track, size)
     }
 
-    // ------------------------------------------------------------------
-    // FLAC: la información está en el bloque STREAMINFO (siempre el primero)
-    // ------------------------------------------------------------------
 
     private fun parseFlac(input: InputStream, size: Long?): AudioQualityInfo? {
         val block = ByteArray(4 + 34)
 
         if (!readFully(input, block)) return null
 
-        // Bytes 10..17 del bloque de datos: frecuencia (20 bits),
-        // canales (3 bits) y profundidad de bits (5 bits).
         val d = 4 + 10
 
         val sampleRate = ((block[d].toInt() and 0xFF) shl 12) or
@@ -160,9 +146,6 @@ object AudioQualityReader {
         )
     }
 
-    // ------------------------------------------------------------------
-    // WAV: la información está en el bloque "fmt "
-    // ------------------------------------------------------------------
 
     private fun parseWav(
         input: InputStream,
@@ -204,16 +187,12 @@ object AudioQualityReader {
                 )
             }
 
-            // Los bloques se alinean a bytes pares.
             skipFully(input, (chunkSize + (chunkSize and 1)).toLong())
         }
 
         return null
     }
 
-    // ------------------------------------------------------------------
-    // Resto de formatos (MP3, AAC, ALAC, Ogg...): se pregunta al sistema
-    // ------------------------------------------------------------------
 
     private fun readWithExtractor(
         context: Context,
@@ -271,7 +250,6 @@ object AudioQualityReader {
                     ?.div(1000)
             }
 
-            // Estos dos datos existen desde Android 12.
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 if (sampleRate == null) {
                     sampleRate = retriever
@@ -284,7 +262,6 @@ object AudioQualityReader {
                     ?.toIntOrNull()
             }
         } catch (e: Exception) {
-            // Se conserva lo que ya se pudo leer.
         } finally {
             retriever.release()
         }
@@ -304,7 +281,6 @@ object AudioQualityReader {
             mime == "audio/flac" ||
             mime == "audio/raw"
 
-        // Si el sistema no informó la tasa de bits, se calcula con el tamaño.
         if (bitrate == null && size != null && track.duration > 0) {
             bitrate = (size * 8 / track.duration).toInt()
         }
@@ -320,9 +296,6 @@ object AudioQualityReader {
         )
     }
 
-    // ------------------------------------------------------------------
-    // Utilidades
-    // ------------------------------------------------------------------
 
     private fun querySize(context: Context, track: AudioTrack): Long? =
         runCatching {

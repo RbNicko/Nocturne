@@ -32,23 +32,12 @@ import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.sin
 
-/**
- * Humo animado con los colores de la portada.
- *
- * - En Android 13 o superior se genera con un shader (ruido que se
- *   deforma lentamente), que da un aspecto de humo real.
- * - En versiones anteriores, o si el shader no se pudiera crear, se usan
- *   manchas de color suaves que se desplazan.
- *
- * Al pausar la música el movimiento se vuelve casi imperceptible.
- */
 @Composable
 fun SmokeBackground(
     colors: List<Color>,
     isPlaying: Boolean,
     modifier: Modifier = Modifier
 ) {
-    // Se necesitan 4 colores: se repiten si la portada tiene menos.
     val source = if (colors.isEmpty()) listOf(Accent) else colors
 
     fun pick(index: Int): Color = brighten(source[index % source.size])
@@ -60,7 +49,6 @@ fun SmokeBackground(
     val colorC by animateColorAsState(pick(2), colorSpec, label = "smokeC")
     val colorD by animateColorAsState(pick(3), colorSpec, label = "smokeD")
 
-    // El "reloj" del humo avanza más despacio cuando la música está en pausa.
     val speed by animateFloatAsState(
         targetValue = if (isPlaying) 1f else 0.12f,
         animationSpec = tween(durationMillis = 800),
@@ -79,7 +67,6 @@ fun SmokeBackground(
         }
     }
 
-    // El shader se crea una sola vez; si falla, se usa el respaldo.
     val shader: Any? = remember {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             createSmokeShader()
@@ -96,7 +83,6 @@ fun SmokeBackground(
             .drawWithContent {
                 drawContent()
 
-                // El humo aparece poco a poco desde arriba.
                 drawRect(
                     brush = Brush.verticalGradient(
                         0.00f to Color.Transparent,
@@ -128,8 +114,6 @@ fun SmokeBackground(
     }
 }
 
-// Los colores muy oscuros (por ejemplo los tonos "dark" de la paleta)
-// no se verían como humo, así que se aclaran un poco.
 private fun brighten(color: Color): Color =
     if (color.luminance() < 0.2f) {
         lerp(color, Color.White, 0.3f)
@@ -137,9 +121,6 @@ private fun brighten(color: Color): Color =
         color
     }
 
-// ----------------------------------------------------------------------
-// RESPALDO: manchas de color que se desplazan
-// ----------------------------------------------------------------------
 
 private fun DrawScope.drawBlobs(colors: List<Color>, time: Float) {
     val radius = max(size.width, size.height) * 0.55f
@@ -165,15 +146,10 @@ private fun DrawScope.drawBlobs(colors: List<Color>, time: Float) {
     }
 }
 
-// ----------------------------------------------------------------------
-// SHADER (Android 13 o superior)
-// ----------------------------------------------------------------------
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 private fun createSmokeShader(): RuntimeShader? = runCatching {
     RuntimeShader(SMOKE_SHADER).apply {
-        // Se prueban todos los parámetros: si algo no coincide, falla aquí
-        // (y se usa el respaldo) en vez de fallar al dibujar.
         setFloatUniform("resolution", 100f, 100f)
         setFloatUniform("time", 0f)
         setColorUniform("colorA", android.graphics.Color.RED)
@@ -204,7 +180,6 @@ private fun DrawScope.drawSmokeShader(
     drawRect(brush = ShaderBrush(runtimeShader))
 }
 
-// Ruido "fbm" deformado sobre sí mismo (domain warping): da movimiento de humo.
 private const val SMOKE_SHADER = """
 uniform float2 resolution;
 uniform float time;

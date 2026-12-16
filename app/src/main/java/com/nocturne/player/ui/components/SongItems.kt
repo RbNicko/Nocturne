@@ -14,12 +14,14 @@ import androidx.compose.material3.Text
 import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nocturne.player.R
 import com.nocturne.player.ui.theme.*
 
 @Composable
@@ -51,7 +53,6 @@ fun SongItem(
             contentAlignment = Alignment.Center
         ) {
 
-            // El símbolo se muestra si no hay portada o mientras carga.
             val symbolText: @Composable () -> Unit = {
                 Text(
                     text = symbol,
@@ -116,9 +117,9 @@ fun SongItem(
                         Icons.Filled.FavoriteBorder
                     },
                     contentDescription = if (isFavorite) {
-                        "Quitar de favoritos"
+                        stringResource(R.string.favorite_remove)
                     } else {
-                        "Agregar a favoritos"
+                        stringResource(R.string.favorite_add)
                     },
                     tint = if (isFavorite) Accent else TextSecondary
                 )
@@ -130,7 +131,7 @@ fun SongItem(
         ) {
             Icon(
                 imageVector = Icons.Filled.MoreVert,
-                contentDescription = "Más opciones",
+                contentDescription = stringResource(R.string.action_more_options),
                 tint = TextSecondary
             )
         }

@@ -41,6 +41,13 @@ class SettingsStore(context: Context) {
             .apply()
     }
 
+    fun getMiniPlayerEffect(): String =
+    prefs.getString(KEY_MINI_PLAYER_EFFECT, "NONE") ?: "NONE"
+
+    fun setMiniPlayerEffect(effect: String) {
+        prefs.edit().putString(KEY_MINI_PLAYER_EFFECT, effect).apply()
+    }
+
     fun getAccentColorArgb(): Int =
         prefs.getInt(KEY_ACCENT_COLOR, DEFAULT_ACCENT_COLOR)
 
@@ -120,7 +127,7 @@ class SettingsStore(context: Context) {
         const val KEY_MINI_LYRICS_PREVIEW = "mini_lyrics_preview"
         const val KEY_ACCENT_COLOR = "accent_color"
         const val KEY_SECONDARY_ACCENT_COLOR = "secondary_accent_color"
-        const val DEFAULT_ACCENT_COLOR = -4_809_473 // #FFB69CFF
+        const val DEFAULT_ACCENT_COLOR = -4_809_473
         const val KEY_LYRICS_ANIMATIONS = "lyrics_animations"
         const val KEY_REDUCE_LYRICS_MOTION = "reduce_lyrics_motion"
         const val KEY_SPECIAL_LYRICS_EFFECTS = "special_lyrics_effects"
@@ -134,5 +141,6 @@ class SettingsStore(context: Context) {
         const val KEY_LINE_TRANSLATION = "lyrics_line_translation"
         const val KEY_LINE_SCALE = "lyrics_line_scale"
         const val KEY_WORD_GLOW = "lyrics_word_glow"
+        const val KEY_MINI_PLAYER_EFFECT = "mini_player_effect"
     }
 }

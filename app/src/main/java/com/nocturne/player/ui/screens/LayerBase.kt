@@ -20,10 +20,14 @@ import androidx.compose.ui.unit.dp
 import com.nocturne.player.ui.components.SmokeBackground
 import kotlin.math.abs
 import kotlin.math.max
+import com.nocturne.player.data.MotionArtworkEntity
+import com.nocturne.player.data.artwork.MotionArtworkHlsState
 
 @Composable
 internal fun PlayerBackgroundLayer(
     artworkUri: Uri?,
+    motionArtwork: MotionArtworkEntity?,
+    motionArtworkHlsState: MotionArtworkHlsState,
     scrimColor: Color,
     palette: List<Color>,
     isPlaying: Boolean,
@@ -35,7 +39,6 @@ internal fun PlayerBackgroundLayer(
     screenWidthPx: Int
 ) {
     Box(modifier = Modifier.fillMaxSize()) {
-        // 1. Portada y movimiento de profundidad.
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -54,12 +57,13 @@ internal fun PlayerBackgroundLayer(
             ) { uri ->
                 CoverLayer(
                     artworkUri = uri,
+                    motionArtwork = motionArtwork,
+                    motionArtworkHlsState = motionArtworkHlsState,
                     fallbackColor = scrimColor
                 )
             }
         }
 
-        // 2. Sombra superior.
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -74,7 +78,6 @@ internal fun PlayerBackgroundLayer(
                 )
         )
 
-        // 3. Tinte oscuro basado en el color de portada.
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -87,7 +90,6 @@ internal fun PlayerBackgroundLayer(
                 )
         )
 
-        // 4. Humo ambiental.
         SmokeBackground(
             colors = palette,
             isPlaying = isPlaying,

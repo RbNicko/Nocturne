@@ -23,17 +23,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nocturne.player.R
 import com.nocturne.player.ui.theme.*
 
 @Composable
 fun ExcludedFoldersScreen(
     folders: List<String>,
     onBack: () -> Unit,
-    // Recibe la carpeta elegida. Devuelve false si no se pudo usar.
     onFolderPicked: (Uri) -> Boolean,
     onRemoveFolder: (String) -> Unit,
     modifier: Modifier = Modifier
@@ -46,7 +47,7 @@ fun ExcludedFoldersScreen(
         if (uri != null && !onFolderPicked(uri)) {
             Toast.makeText(
                 context,
-                "Elige una carpeta, no el almacenamiento completo.",
+                context.getString(R.string.excluded_pick_folder_warning),
                 Toast.LENGTH_LONG
             ).show()
         }
@@ -72,7 +73,7 @@ fun ExcludedFoldersScreen(
                 IconButton(onClick = onBack) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Volver",
+                        contentDescription = stringResource(R.string.action_back),
                         tint = TextPrimary
                     )
                 }
@@ -80,7 +81,7 @@ fun ExcludedFoldersScreen(
                 Spacer(modifier = Modifier.width(4.dp))
 
                 Text(
-                    text = "Carpetas excluidas",
+                    text = stringResource(R.string.excluded_title),
                     color = TextPrimary,
                     fontSize = 22.sp,
                     fontWeight = FontWeight.Bold
@@ -90,7 +91,7 @@ fun ExcludedFoldersScreen(
             Spacer(modifier = Modifier.height(12.dp))
 
             Text(
-                text = "Las canciones de estas carpetas no aparecerán en tu biblioteca.",
+                text = stringResource(R.string.excluded_description),
                 color = TextSecondary,
                 fontSize = 13.sp
             )
@@ -109,7 +110,7 @@ fun ExcludedFoldersScreen(
                 Spacer(modifier = Modifier.width(8.dp))
 
                 Text(
-                    text = "Agregar carpeta",
+                    text = stringResource(R.string.excluded_add_folder),
                     color = Accent
                 )
             }
@@ -121,7 +122,7 @@ fun ExcludedFoldersScreen(
 
             item {
                 Text(
-                    text = "No hay carpetas excluidas.",
+                    text = stringResource(R.string.excluded_empty),
                     color = TextSecondary,
                     fontSize = 14.sp
                 )
@@ -167,7 +168,7 @@ fun ExcludedFoldersScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Filled.Close,
-                            contentDescription = "Quitar carpeta",
+                            contentDescription = stringResource(R.string.excluded_remove_folder),
                             tint = TextSecondary
                         )
                     }

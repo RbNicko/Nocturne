@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.PI
 import kotlin.math.sin
 
-/** Sutiles refracciones móviles para dar a la portada una apariencia submarina. */
+
 @Composable
 internal fun UnderwaterArtworkMask(
     seed: Int,
@@ -45,7 +45,6 @@ internal fun UnderwaterArtworkMask(
         val stroke = 0.9.dp.toPx()
         val samples = 48
 
-        // Ondas horizontales suaves.
         for (row in 0..4) {
             val baseY = height * (row + 0.5f) / 5f
             val path = Path()
@@ -65,7 +64,6 @@ internal fun UnderwaterArtworkMask(
             )
         }
 
-        // Cruces curvadas que imitan la refracción de la luz bajo el agua.
         for (column in 0..3) {
             val baseX = width * (column + 0.5f) / 4f
             val path = Path()

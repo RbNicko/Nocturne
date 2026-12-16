@@ -1,6 +1,7 @@
 package com.nocturne.player.data
 
 import android.content.Context
+import com.nocturne.player.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -18,12 +19,6 @@ import java.text.Normalizer
 import java.util.Locale
 import kotlin.math.abs
 
-/**
- * Busca la letra de una canción, por este orden:
- *  1. Caché del teléfono (letras ya encontradas).
- *  2. Letra incrustada en el archivo (FLAC o MP3).
- *  3. Internet (servicio LRCLIB), solo si el usuario lo permite en Ajustes.
- */
 object LyricsRepository {
 
     private const val NEGATIVE_CACHE_MS = 7L * 24 * 60 * 60 * 1000
@@ -46,33 +41,12 @@ object LyricsRepository {
 
         val cacheFile = File(context.filesDir, "lyrics/${track.id}.json")
 
-        // 1. Caché
         val cached = readCache(cacheFile)
 
-        android.util.Log.d(
-        "NocturneLyrics",
-        "LOAD track=${track.id} cache=${cached?.javaClass?.simpleName} allowOnline=$allowOnline"
-        )
-
         if (cached is CacheEntry.Hit) {
-    cached.lyrics.synced.forEach { line ->
-        android.util.Log.d(
-            "NocturneLyrics",
-            "CACHE LINE voice=${line.voiceId} start=${line.timeMs} end=${line.endTimeMs} text=${line.text}"
-        )
-
-        line.segments.forEach { segment ->
-            android.util.Log.d(
-                "NocturneLyrics",
-                "CACHE SEG voice=${segment.voiceId} start=${segment.startMs} end=${segment.endMs} text=${segment.text}"
-            )
+            return@withContext cached.lyrics
         }
-    }
 
-    return@withContext cached.lyrics
-}
-
-        // 2. Letra incrustada en el archivo
         val embedded = runCatching { readEmbedded(context, track) }.getOrNull()
 
         if (embedded != null) {
@@ -80,17 +54,15 @@ object LyricsRepository {
             return@withContext embedded
         }
 
-        // 3. Internet
         if (!allowOnline) return@withContext null
 
-        // Si hace poco no se encontró, no se vuelve a preguntar.
         if (cached is CacheEntry.Miss &&
             System.currentTimeMillis() - cached.savedAt < NEGATIVE_CACHE_MS
         ) {
             return@withContext null
         }
 
-        when (val result = fetchOnline(track)) {
+        when (val result = fetchOnline(context, track)) {
             is Online.Found -> {
                 writeCache(cacheFile, result.lyrics)
                 result.lyrics
@@ -101,14 +73,10 @@ object LyricsRepository {
                 null
             }
 
-            // Un fallo de red no se guarda: se podrá reintentar.
             Online.Failed -> null
         }
     }
 
-    // ------------------------------------------------------------------
-    // CACHÉ
-    // ------------------------------------------------------------------
 
     private sealed interface CacheEntry {
         data class Hit(val lyrics: Lyrics) : CacheEntry
@@ -298,9 +266,6 @@ object LyricsRepository {
         }
     }
 
-    // ------------------------------------------------------------------
-    // LETRA INCRUSTADA EN EL ARCHIVO
-    // ------------------------------------------------------------------
 
     private fun readEmbedded(context: Context, track: AudioTrack): Lyrics? {
         var text: String? = null
@@ -311,7 +276,6 @@ object LyricsRepository {
             input.mark(16)
             val header = ByteArray(10)
 
-            // MP3 (o FLAC con etiqueta ID3 al principio): letra en el frame USLT.
             if (readFully(input, header) &&
                 String(header, 0, 3, Charsets.ISO_8859_1) == "ID3"
             ) {
@@ -328,7 +292,6 @@ object LyricsRepository {
                 input.reset()
             }
 
-            // FLAC: letra en los comentarios Vorbis.
             if (text == null) {
                 val marker = ByteArray(4)
 
@@ -344,30 +307,12 @@ object LyricsRepository {
 
         return if (LrcParser.looksSynced(content)) {
             Lyrics(
-                synced = LrcParser.parse(content).also { parsed ->
-                parsed.forEach { line ->
-                    android.util.Log.d(
-                        "NocturneLyrics",
-                        "LINE voice=${line.voiceId} " +
-                            "start=${line.timeMs} end=${line.endTimeMs} " +
-                            "text=${line.text}"
-                    )
-
-                    line.segments.forEach { segment ->
-                        android.util.Log.d(
-                            "NocturneLyrics",
-                            "SEG voice=${segment.voiceId} " +
-                                "start=${segment.startMs} end=${segment.endMs} " +
-                                "text=${segment.text}"
-                        )
-                    }
-                }
-            },
+                synced = LrcParser.parse(content),
                 plain = LrcParser.stripTimestamps(content),
-                source = "Archivo"
+                source = context.getString(R.string.lyrics_source_file)
             )
         } else {
-            Lyrics(emptyList(), content, "Archivo")
+            Lyrics(emptyList(), content, context.getString(R.string.lyrics_source_file))
         }
     }
 
@@ -430,7 +375,6 @@ object LyricsRepository {
             val value = entry.substring(separator + 1)
 
             if (key in LYRIC_KEYS && value.isNotBlank()) {
-                // Si hay varias, se prefiere la sincronizada.
                 if (found == null || LrcParser.looksSynced(value)) found = value
             }
         }
@@ -449,7 +393,6 @@ object LyricsRepository {
     private fun parseId3Lyrics(major: Int, flags: Int, tag: ByteArray): String? {
         var position = 0
 
-        // Cabecera extendida (poco común): se salta.
         if ((flags and 0x40) != 0 && tag.size >= 4) {
             position = if (major == 4) {
                 syncsafe(tag, 0)
@@ -481,7 +424,6 @@ object LyricsRepository {
         return null
     }
 
-    // Frame USLT: codificación (1), idioma (3), descriptor y texto.
     private fun decodeUslt(tag: ByteArray, start: Int, size: Int): String? {
         if (size < 5) return null
 
@@ -490,7 +432,6 @@ object LyricsRepository {
 
         var position = start + 4
 
-        // El descriptor termina en un byte nulo (o dos en UTF-16).
         val wide = encoding == 1 || encoding == 2
 
         while (position < end) {
@@ -525,12 +466,9 @@ object LyricsRepository {
         return String(tag, position, end - position, charset).trimEnd('\u0000')
     }
 
-    // ------------------------------------------------------------------
-    // INTERNET (LRCLIB)
-    // ------------------------------------------------------------------
 
 
-    private fun fetchOnline(track: AudioTrack): Online {
+    private fun fetchOnline(context: Context, track: AudioTrack): Online {
         return try {
             val artist = LibraryOrganizer.getMainArtist(track)
             val seconds = track.duration / 1000.0
@@ -549,16 +487,14 @@ object LyricsRepository {
                 query += "&duration=${seconds.toInt()}"
             }
 
-            // 1. Primero intentamos la búsqueda exacta.
             httpGet("https://lrclib.net/api/get?$query")?.let { body ->
                 val candidate = JSONObject(body)
 
                 if (matchesTrack(track, candidate)) {
-                    parseOnline(candidate)?.let { return it }
+                    parseOnline(context, candidate)?.let { return it }
                 }
             }
 
-            // 2. Si no hay coincidencia fiable, buscamos alternativas.
             val searchBody = httpGet(
                 "https://lrclib.net/api/search?track_name=${encode(track.title)}" +
                     "&artist_name=${encode(artist)}"
@@ -570,14 +506,11 @@ object LyricsRepository {
             for (index in 0 until results.length()) {
                 val item = results.optJSONObject(index) ?: continue
 
-                // Nunca procesamos letras de una grabación no verificada.
                 if (!matchesTrack(track, item)) continue
 
-                parseOnline(item)?.let { validCandidates.add(it) }
+                parseOnline(context, item)?.let { validCandidates.add(it) }
             }
 
-            // La identidad ya fue comprobada. Ahora sí priorizamos
-            // la sincronización: sílabas > palabras > líneas > texto.
             validCandidates.maxByOrNull {
                 it.lyrics.syncLevel.ordinal
             } ?: Online.NotFound
@@ -592,7 +525,6 @@ object LyricsRepository {
         candidate: JSONObject
     ): Boolean {
 
-        // Lyricsfile puede aportar metadatos adicionales.
         val lyricsFile = candidate.optString("lyricsfile")
             .takeIf { it.isNotBlank() && it != "null" }
 
@@ -610,24 +542,18 @@ object LyricsRepository {
             ?: document?.metadata?.artist
             ?: return false
 
-        // El título debe coincidir después de normalizar
-        // mayúsculas, acentos y puntuación.
         if (normalizeIdentity(candidateTitle) !=
             normalizeIdentity(track.title)
         ) {
             return false
         }
 
-        // Comparamos el artista principal, sin confundir
-        // diferencias de puntuación en colaboraciones.
         if (normalizeArtist(candidateArtist) !=
             normalizeArtist(LibraryOrganizer.getMainArtist(track))
         ) {
             return false
         }
 
-        // Sin duración verificable no podemos confirmar
-        // suficientemente que sea la misma grabación.
         if (track.duration <= 0L) return false
 
         val candidateDuration = candidate.optDouble("duration", -1.0)
@@ -639,8 +565,6 @@ object LyricsRepository {
 
         val localDuration = track.duration / 1000.0
 
-        // Toleramos pequeñas diferencias de redondeo,
-        // pero no duraciones claramente distintas.
         if (abs(candidateDuration - localDuration) > 3.0) {
             return false
         }
@@ -661,8 +585,6 @@ object LyricsRepository {
     }
 
     private fun normalizeArtist(value: String): String {
-        // Eliminamos únicamente los créditos de invitados.
-        // No eliminamos nombres de versiones ni otros términos.
         val mainArtist = value.replace(
             Regex(
                 "(?i)\\s+(?:feat\\.?|ft\\.?|featuring)\\s+.*$"
@@ -674,9 +596,8 @@ object LyricsRepository {
     }
 
 
-        private fun parseOnline(json: JSONObject): Online.Found? {
+        private fun parseOnline(context: Context, json: JSONObject): Online.Found? {
 
-            // 1. Lyricsfile: formato más completo, con sincronización por palabra.
             val lyricsFile = json.optString("lyricsfile")
                 .takeIf { it.isNotBlank() && it != "null" }
 
@@ -691,12 +612,11 @@ object LyricsRepository {
                 }
             }
 
-            // 2. Letra instrumental.
             if (json.optBoolean("instrumental", false)) {
                 return Online.Found(
                     Lyrics(
                         synced = emptyList(),
-                        plain = "♪ Instrumental ♪",
+                        plain = context.getString(R.string.instrumental_lyrics),
                         source = "LRCLIB",
                         syncLevel = LyricsSyncLevel.NONE,
                         sourceFormat = LyricsSourceFormat.PLAIN
@@ -704,11 +624,9 @@ object LyricsRepository {
                 )
             }
 
-            // 3. LRC tradicional.
             val synced = json.optString("syncedLyrics")
                 .takeIf { it.isNotBlank() && it != "null" }
 
-            // 4. Texto sin sincronización.
             val plain = json.optString("plainLyrics")
                 .takeIf { it.isNotBlank() && it != "null" }
 
@@ -739,8 +657,6 @@ object LyricsRepository {
             return Online.Found(lyrics)
         }
 
-    // Devuelve el contenido si la respuesta es 200 y null si no existe (404).
-    // Cualquier otro problema lanza una excepción (fallo de red o del servidor).
     private fun httpGet(url: String): String? {
         val connection = URL(url).openConnection() as HttpURLConnection
 
@@ -766,9 +682,6 @@ object LyricsRepository {
     private fun encode(value: String): String =
         URLEncoder.encode(value, "UTF-8")
 
-    // ------------------------------------------------------------------
-    // UTILIDADES
-    // ------------------------------------------------------------------
 
     private fun readFully(input: InputStream, buffer: ByteArray): Boolean {
         var read = 0

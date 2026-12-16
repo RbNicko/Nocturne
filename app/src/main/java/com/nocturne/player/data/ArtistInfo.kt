@@ -6,6 +6,5 @@ data class ArtistInfo(
     val trackCount: Int,
     val albums: List<String>,
 
-    // Álbumes de otros artistas donde participa como invitado
     val featuredAlbums: List<AlbumInfo> = emptyList()
 )

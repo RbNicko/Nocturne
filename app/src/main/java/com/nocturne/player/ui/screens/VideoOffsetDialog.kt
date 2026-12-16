@@ -1,5 +1,8 @@
 package com.nocturne.player.ui.screens
 
+import androidx.compose.ui.res.stringResource
+import com.nocturne.player.R
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -90,14 +93,14 @@ internal fun VideoOffsetDialog(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                text = "Offset del video",
+                text = stringResource(R.string.video_offset_title),
                 color = TextPrimary,
                 fontSize = 19.sp,
                 fontWeight = FontWeight.Bold
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                text = "Ajusta el video respecto al audio, en segundos.",
+                text = stringResource(R.string.video_offset_description),
                 color = TextSecondary,
                 fontSize = 13.sp,
                 textAlign = TextAlign.Center
@@ -110,7 +113,7 @@ internal fun VideoOffsetDialog(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center
             ) {
-                OffsetStepButton(Icons.Filled.Add, "Aumentar offset") {
+                OffsetStepButton(Icons.Filled.Add, stringResource(R.string.video_offset_increase)) {
                     updateDraft(draftMs + VIDEO_OFFSET_STEP_MS)
                 }
                 Spacer(Modifier.width(12.dp))
@@ -155,7 +158,7 @@ internal fun VideoOffsetDialog(
                     }
                 )
                 Spacer(Modifier.width(12.dp))
-                OffsetStepButton(Icons.Filled.Remove, "Reducir offset") {
+                OffsetStepButton(Icons.Filled.Remove, stringResource(R.string.video_offset_decrease)) {
                     updateDraft(draftMs - VIDEO_OFFSET_STEP_MS)
                 }
             }
@@ -188,7 +191,7 @@ internal fun VideoOffsetDialog(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Reiniciar",
+                    text = stringResource(R.string.video_offset_reset),
                     color = TextSecondary,
                     modifier = Modifier
                         .clip(RoundedCornerShape(12.dp))
@@ -197,7 +200,7 @@ internal fun VideoOffsetDialog(
                 )
                 Spacer(Modifier.weight(1f))
                 Text(
-                    text = "Cancelar",
+                    text = stringResource(R.string.action_cancel),
                     color = TextSecondary,
                     modifier = Modifier
                         .clip(RoundedCornerShape(12.dp))
@@ -205,7 +208,7 @@ internal fun VideoOffsetDialog(
                         .padding(horizontal = 14.dp, vertical = 11.dp)
                 )
                 Text(
-                    text = "Aplicar",
+                    text = stringResource(R.string.video_offset_apply),
                     color = Accent,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier

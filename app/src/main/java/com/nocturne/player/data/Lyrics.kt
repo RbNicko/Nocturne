@@ -214,7 +214,6 @@ fun timestampMs(match: MatchResult): Long =
 
     for (raw in text.lines()) {
 
-        // 1. Registros independientes de voz secundaria: [bg:...]
         val backgroundMatch = backgroundLine.matchEntire(raw)
 
         if (backgroundMatch != null) {
@@ -251,7 +250,6 @@ fun timestampMs(match: MatchResult): Long =
             continue
         }
 
-        // 2. Líneas LRC convencionales.
         val matches = timestamp.findAll(raw).toList()
 
         if (matches.isEmpty()) continue

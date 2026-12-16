@@ -19,10 +19,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nocturne.player.R
 import com.nocturne.player.data.AudioTrack
 import com.nocturne.player.ui.components.AlbumArt
 import com.nocturne.player.ui.theme.SurfaceDark
@@ -38,7 +40,7 @@ internal fun RecentTracksSection(
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
-            text = "RECIENTES",
+            text = stringResource(R.string.recent_tracks_title),
             color = TextSecondary,
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
@@ -54,7 +56,7 @@ internal fun RecentTracksSection(
                     .height(134.dp)
             ) {
                 Text(
-                    text = "Aún no hay reproducciones recientes.",
+                    text = stringResource(R.string.recent_tracks_empty),
                     color = TextSecondary,
                     fontSize = 12.sp
                 )

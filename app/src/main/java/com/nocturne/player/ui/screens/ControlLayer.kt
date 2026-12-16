@@ -52,12 +52,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.Player
 import com.nocturne.player.PlaybackUiState
+import com.nocturne.player.R
 import com.nocturne.player.ui.theme.Accent
 import com.nocturne.player.lyrics.animation.LyricsAnimationSettings
 
@@ -88,7 +90,6 @@ internal fun PlayerHeaderLayer(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Espacio fijo para el botón izquierdo.
             Box(
                 modifier = Modifier.size(52.dp),
                 contentAlignment = Alignment.Center
@@ -99,14 +100,13 @@ internal fun PlayerHeaderLayer(
                     } else {
                         Icons.Filled.KeyboardArrowDown
                     },
-                    contentDescription = "Volver",
+                    contentDescription = stringResource(R.string.action_back),
                     onClick = onBack,
                     size = 52.dp,
                     fill = DarkGlassFill
                 )
             }
 
-            // Espacio central independiente de los botones.
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -119,7 +119,7 @@ internal fun PlayerHeaderLayer(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            text = "NOW PLAYING",
+                            text = stringResource(R.string.player_now_playing),
                             color = Color.White.copy(alpha = 0.95f),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
@@ -137,7 +137,6 @@ internal fun PlayerHeaderLayer(
                 }
             }
 
-            // Espacio fijo para el botón derecho.
             Box(
                 modifier = Modifier.size(52.dp),
                 contentAlignment = Alignment.Center
@@ -146,7 +145,7 @@ internal fun PlayerHeaderLayer(
                     Box {
                         GlassCircleButton(
                             icon = Icons.Filled.MoreVert,
-                            contentDescription = "Más opciones",
+                            contentDescription = stringResource(R.string.action_more_options),
                             onClick = { optionsExpanded = true },
                             size = 52.dp,
                             fill = DarkGlassFill
@@ -157,23 +156,23 @@ internal fun PlayerHeaderLayer(
                             onDismissRequest = { optionsExpanded = false }
                         ) {
                             DropdownMenuItem(
-                                text = { Text("Ir a artista") },
+                                text = { Text(stringResource(R.string.player_go_to_artist)) },
                                 enabled = false,
                                 onClick = {}
                             )
                             DropdownMenuItem(
-                                text = { Text("Ir a álbum") },
+                                text = { Text(stringResource(R.string.player_go_to_album)) },
                                 enabled = false,
                                 onClick = {}
                             )
                             DropdownMenuItem(
-                                text = { Text("Información de la canción") },
+                                text = { Text(stringResource(R.string.player_song_info)) },
                                 enabled = false,
                                 onClick = {}
                             )
                             if (videoMode) {
                                 DropdownMenuItem(
-                                    text = { Text("Fuente") },
+                                    text = { Text(stringResource(R.string.player_source)) },
                                     onClick = {
                                         optionsExpanded = false
                                         onSelectVideo()
@@ -181,7 +180,7 @@ internal fun PlayerHeaderLayer(
                                 )
                                 if (videoAssigned) {
                                     DropdownMenuItem(
-                                        text = { Text("Offset") },
+                                        text = { Text(stringResource(R.string.player_offset)) },
                                         onClick = {
                                             optionsExpanded = false
                                             onOpenVideoOffset()
@@ -239,7 +238,6 @@ internal fun PlayerControlsLayer(
     ) {
         Column {
 
-            // TÃ­tulo, artista y botones.
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -274,7 +272,7 @@ internal fun PlayerControlsLayer(
                if (showLyrics) {
                    GlassCircleButton(
                        icon = Icons.Filled.FormatQuote,
-                       contentDescription = "Volver a la portada",
+                       contentDescription = stringResource(R.string.player_back_to_cover),
                        onClick = {
                            onTick()
                            onExitLyrics()
@@ -289,7 +287,7 @@ internal fun PlayerControlsLayer(
                         } else {
                             Icons.Filled.FavoriteBorder
                         },
-                        contentDescription = "Favorita",
+                        contentDescription = stringResource(R.string.player_favorite),
                         onClick = {
                             onTick()
                             onToggleFavorite()
@@ -312,9 +310,9 @@ internal fun PlayerControlsLayer(
                         Icons.Filled.FormatQuote
                     },
                     contentDescription = if (showLyrics) {
-                       "Letras a pantalla completa"
+                        stringResource(R.string.player_lyrics_fullscreen)
                     } else {
-                        "Letra"
+                        stringResource(R.string.player_lyrics)
                     },
                     onClick = {
                         onTick()
@@ -326,7 +324,6 @@ internal fun PlayerControlsLayer(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // Barra de progreso y tiempos.
             SeekBar(
                 progress = progress,
                 dragFraction = dragFraction,
@@ -347,7 +344,6 @@ internal fun PlayerControlsLayer(
                 modifier = Modifier.padding(horizontal = 24.dp)
             )
 
-            // Calidad de audio.
             if (qualityLabel != null) {
                 Spacer(modifier = Modifier.height(10.dp))
 
@@ -395,7 +391,6 @@ internal fun PlayerControlsLayer(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Controles principales.
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -405,7 +400,7 @@ internal fun PlayerControlsLayer(
             ) {
                 GlassCircleButton(
                     icon = Icons.Filled.SkipPrevious,
-                    contentDescription = "Anterior",
+                    contentDescription = stringResource(R.string.player_previous),
                     onClick = {
                         onTick()
                         onPrevious()
@@ -437,7 +432,11 @@ internal fun PlayerControlsLayer(
                     Spacer(modifier = Modifier.width(10.dp))
 
                     Text(
-                        text = if (playback.isPlaying) "Pause" else "Play",
+                        text = if (playback.isPlaying) {
+                            stringResource(R.string.player_pause)
+                        } else {
+                            stringResource(R.string.player_play)
+                        },
                         color = Color.White,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold
@@ -446,7 +445,7 @@ internal fun PlayerControlsLayer(
 
                 GlassCircleButton(
                     icon = Icons.Filled.SkipNext,
-                    contentDescription = "Siguiente",
+                    contentDescription = stringResource(R.string.player_next),
                     onClick = {
                         onTick()
                         onNext()
@@ -458,7 +457,6 @@ internal fun PlayerControlsLayer(
 
             Spacer(modifier = Modifier.height(13.dp))
 
-            // Aleatorio, volumen | video, repetir.
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -476,7 +474,7 @@ internal fun PlayerControlsLayer(
                 ) {
                     IconWithDot(
                         icon = Icons.Filled.Shuffle,
-                        contentDescription = "Aleatorio",
+                        contentDescription = stringResource(R.string.player_shuffle),
                         active = playback.shuffle
                     )
                 }
@@ -498,7 +496,7 @@ internal fun PlayerControlsLayer(
                     ) {
                         Icon(
                             imageVector = Icons.Filled.VolumeUp,
-                            contentDescription = "Volumen",
+                            contentDescription = stringResource(R.string.player_volume),
                             tint = Color.White,
                             modifier = Modifier.size(20.dp)
                         )
@@ -511,7 +509,6 @@ internal fun PlayerControlsLayer(
                             .background(Color.White.copy(alpha = 0.25f))
                     )
 
-                    // Cambio entre mÃºsica y videoclip: todavÃ­a sin funciÃ³n.
                     Box(
                         modifier = Modifier
                             .weight(1f)
@@ -524,7 +521,7 @@ internal fun PlayerControlsLayer(
                     ) {
                         Icon(
                             imageVector = Icons.Filled.SmartDisplay,
-                            contentDescription = "Video",
+                            contentDescription = stringResource(R.string.player_video),
                             tint = if (videoMode) Accent else Color.White,
                             modifier = Modifier.size(20.dp)
                         )
@@ -548,7 +545,7 @@ internal fun PlayerControlsLayer(
                         } else {
                             Icons.Filled.Repeat
                         },
-                        contentDescription = "Repetir",
+                        contentDescription = stringResource(R.string.player_repeat),
                         active = playback.repeatMode != Player.REPEAT_MODE_OFF
                     )
                 }

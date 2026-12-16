@@ -29,6 +29,8 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.res.stringResource
+import com.nocturne.player.R
 import com.nocturne.player.data.ArtistInfo
 import com.nocturne.player.data.AlbumInfo
 import com.nocturne.player.data.AudioTrack
@@ -76,7 +78,6 @@ fun ArtistDetailScreen(
 
         item {
 
-            // BANNER DEL ARTISTA
 
             Box(
                 modifier = Modifier
@@ -101,13 +102,12 @@ fun ArtistDetailScreen(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Volver",
+                        contentDescription = stringResource(R.string.action_back),
                         tint = TextPrimary
                     )
                 }
             }
 
-            // FOTO DE PERFIL CENTRADA DEBAJO DEL BANNER
 
                 Column(
                     modifier = Modifier
@@ -145,20 +145,22 @@ fun ArtistDetailScreen(
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                // DESCRIPCIÓN PROVISIONAL
 
                     Text(
-                        text = "Información del artista próximamente.",
+                        text = stringResource(R.string.artist_info_soon),
                         color = TextSecondary,
                         fontSize = 13.sp
                     )
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                // ESTADÍSTICAS
 
                     Text(
-                        text = "${artist.trackCount} canciones · ${artist.albumCount} álbumes",
+                        text = stringResource(
+                            R.string.library_artist_stats,
+                            artist.trackCount,
+                            artist.albumCount
+                        ),
                         color = TextSecondary,
                         fontSize = 12.sp
                     )
@@ -170,9 +172,8 @@ fun ArtistDetailScreen(
                     modifier = Modifier.padding(horizontal = 22.dp)
                 ) {
 
-                // CANCIONES DEL ARTISTA
                 Text(
-                    text = "CANCIONES",
+                    text = stringResource(R.string.songs_upper),
                     color = TextPrimary,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold
@@ -182,7 +183,7 @@ fun ArtistDetailScreen(
 
                 if (artistTracks.isEmpty()) {
                     Text(
-                        text = "No hay canciones disponibles.",
+                        text = stringResource(R.string.no_songs_available),
                         color = TextSecondary,
                         fontSize = 13.sp
                     )
@@ -210,7 +211,7 @@ fun ArtistDetailScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
-                                text = "Ver más",
+                                text = stringResource(R.string.action_view_more),
                                 color = Accent,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold
@@ -220,10 +221,9 @@ fun ArtistDetailScreen(
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                // ÁLBUMES PROPIOS
 
                 Text(
-                    text = "ÁLBUMES",
+                    text = stringResource(R.string.albums_upper),
                     color = TextSecondary,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
@@ -235,7 +235,7 @@ fun ArtistDetailScreen(
                if (artistAlbums.isEmpty()) {
 
                     Text(
-                        text = "Todavía no hay álbumes disponibles.",
+                        text = stringResource(R.string.artist_no_albums),
                         color = TextSecondary,
                         fontSize = 14.sp
                     )
@@ -287,12 +287,11 @@ fun ArtistDetailScreen(
                    }
                 }
 
-                // COLABORACIONES
 
                 Spacer(modifier = Modifier.height(24.dp))
 
                 Text(
-                    text = "TAMBIÉN APARECE EN",
+                    text = stringResource(R.string.artist_featured_in),
                     color = TextSecondary,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
@@ -304,7 +303,7 @@ fun ArtistDetailScreen(
                 if (artist.featuredAlbums.isEmpty()) {
 
                     Text(
-                        text = "No hay colaboraciones disponibles.",
+                        text = stringResource(R.string.artist_no_collaborations),
                         color = TextSecondary,
                         fontSize = 14.sp
                     )

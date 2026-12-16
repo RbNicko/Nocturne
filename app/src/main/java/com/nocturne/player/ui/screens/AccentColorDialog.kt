@@ -1,6 +1,7 @@
 package com.nocturne.player.ui.screens
 
 import android.graphics.Color as AndroidColor
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -38,12 +39,14 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.nocturne.player.R
 import com.nocturne.player.ui.theme.TextPrimary
 import com.nocturne.player.ui.theme.TextSecondary
 import kotlin.math.atan2
@@ -51,17 +54,17 @@ import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
 
-private data class AccentPreset(val name: String, val argb: Int)
+private data class AccentPreset(@StringRes val nameRes: Int, val argb: Int)
 
 private val accentPresets = listOf(
-    AccentPreset("Rojo", 0xFFE53935.toInt()),
-    AccentPreset("Naranja", 0xFFFB8C00.toInt()),
-    AccentPreset("Amarillo", 0xFFFDD835.toInt()),
-    AccentPreset("Verde", 0xFF43A047.toInt()),
-    AccentPreset("Azul", 0xFF1E88E5.toInt()),
-    AccentPreset("Índigo", 0xFF3949AB.toInt()),
-    AccentPreset("Violeta", 0xFF8E24AA.toInt()),
-    AccentPreset("Rosa", 0xFFE91E63.toInt())
+    AccentPreset(R.string.color_red, 0xFFE53935.toInt()),
+    AccentPreset(R.string.color_orange, 0xFFFB8C00.toInt()),
+    AccentPreset(R.string.color_yellow, 0xFFFDD835.toInt()),
+    AccentPreset(R.string.color_green, 0xFF43A047.toInt()),
+    AccentPreset(R.string.color_blue, 0xFF1E88E5.toInt()),
+    AccentPreset(R.string.color_indigo, 0xFF3949AB.toInt()),
+    AccentPreset(R.string.color_violet, 0xFF8E24AA.toInt()),
+    AccentPreset(R.string.color_pink, 0xFFE91E63.toInt())
 )
 
 @Composable
@@ -95,7 +98,7 @@ internal fun AccentColorDialog(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = "Paleta de colores",
+                    text = stringResource(R.string.accent_palette_title),
                     color = TextPrimary,
                     fontSize = 20.sp,
                     fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
@@ -103,9 +106,9 @@ internal fun AccentColorDialog(
                 Spacer(modifier = Modifier.height(5.dp))
                 Text(
                     text = if (editingSecondary) {
-                        "Elige el color secundario de Nocturne"
+                        stringResource(R.string.accent_choose_secondary)
                     } else {
-                        "Elige el color principal de Nocturne"
+                        stringResource(R.string.accent_choose_primary)
                     },
                     color = TextSecondary,
                     fontSize = 13.sp
@@ -119,7 +122,7 @@ internal fun AccentColorDialog(
 
                 Spacer(modifier = Modifier.height(18.dp))
                 Text(
-                    text = "COLORES PREESTABLECIDOS",
+                    text = stringResource(R.string.accent_presets),
                     modifier = Modifier.fillMaxWidth(),
                     color = TextSecondary,
                     fontSize = 10.sp,
@@ -132,9 +135,9 @@ internal fun AccentColorDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    items(accentPresets, key = { it.name }) { preset ->
+                    items(accentPresets, key = { it.nameRes }) { preset ->
                         PresetSwatch(
-                            name = preset.name,
+                            name = stringResource(preset.nameRes),
                             color = Color(preset.argb),
                             selected = draftColor == preset.argb,
                             onClick = { draftColor = preset.argb }
@@ -160,7 +163,7 @@ internal fun AccentColorDialog(
                         modifier = Modifier.weight(1f),
                         onClick = onDismiss
                     ) {
-                        Text("Cancelar", color = TextSecondary)
+                        Text(stringResource(R.string.action_cancel), color = TextSecondary)
                     }
                     Button(
                         modifier = Modifier.weight(1f),
@@ -178,7 +181,7 @@ internal fun AccentColorDialog(
                             contentColor = Color.White
                         )
                     ) {
-                        Text("Aceptar")
+                        Text(stringResource(R.string.action_accept))
                     }
                 }
             }

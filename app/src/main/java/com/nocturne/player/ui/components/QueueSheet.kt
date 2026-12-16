@@ -44,28 +44,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nocturne.player.QueueItem
+import com.nocturne.player.R
 import com.nocturne.player.ui.theme.Accent
 import com.nocturne.player.ui.theme.TextPrimary
 import com.nocturne.player.ui.theme.TextSecondary
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/**
- * Cola de reproducción: la canción que suena y las que vienen después,
- * en el orden en que sonarán (respeta el modo aleatorio).
- * [queue] trae primero la canción actual.
- *
- * Gestos sobre cada canción de "A continuación":
- * - De derecha a izquierda: la quita de la cola.
- * - De izquierda a derecha: la reproduce justo después de la actual
- *   (solo si [playNextEnabled]; con el modo aleatorio no se puede).
- */
 @Composable
 fun QueueContent(
     queue: List<QueueItem>,
@@ -78,8 +70,6 @@ fun QueueContent(
     val current = queue.firstOrNull()
     val upcoming = if (queue.size > 1) queue.drop(1) else emptyList()
 
-    // Claves estables para cada fila (una misma canción puede estar varias
-    // veces). Así, al quitar una canción, las demás conservan su estado.
     val keyed = remember(upcoming) {
         val counts = HashMap<String, Int>()
 
@@ -98,7 +88,7 @@ fun QueueContent(
 
         if (current != null) {
             item {
-                SectionLabel("REPRODUCIENDO AHORA")
+                SectionLabel(stringResource(R.string.queue_playing_now))
             }
 
             item(key = "current") {
@@ -113,9 +103,9 @@ fun QueueContent(
         item {
             SectionLabel(
                 if (upcoming.isEmpty()) {
-                    "A CONTINUACIÓN"
+                    stringResource(R.string.queue_up_next)
                 } else {
-                    "A CONTINUACIÓN · ${upcoming.size}"
+                    stringResource(R.string.queue_up_next_count, upcoming.size)
                 }
             )
         }
@@ -123,7 +113,7 @@ fun QueueContent(
         if (upcoming.isEmpty()) {
             item {
                 Text(
-                    text = "No hay más canciones en la cola.",
+                    text = stringResource(R.string.queue_empty),
                     color = TextSecondary,
                     fontSize = 14.sp,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
@@ -133,11 +123,9 @@ fun QueueContent(
             item {
                 Text(
                     text = if (playNextEnabled) {
-                        "Desliza a la izquierda para quitar, o a la derecha " +
-                            "para reproducir después de la actual."
+                        stringResource(R.string.queue_swipe_hint)
                     } else {
-                        "Desliza a la izquierda para quitar. Con el modo " +
-                            "aleatorio no se puede reordenar."
+                        stringResource(R.string.queue_swipe_hint_random)
                     },
                     color = TextSecondary,
                     fontSize = 11.sp,
@@ -178,11 +166,6 @@ private fun SectionLabel(text: String) {
     )
 }
 
-/**
- * Fila que se desliza hacia los lados y muestra detrás la acción
- * correspondiente. Al soltar pasado cierto punto se ejecuta la acción;
- * si no, la fila vuelve a su sitio.
- */
 @Composable
 private fun SwipeableQueueRow(
     playNextEnabled: Boolean,
@@ -203,7 +186,6 @@ private fun SwipeableQueueRow(
 
         dragX = (dragX + delta).coerceIn(min, max)
 
-        // Una vibración leve al llegar al punto en que se activa la acción.
         val reached = abs(dragX) > widthPx * 0.30f
 
         if (reached && !thresholdReached) {
@@ -219,7 +201,6 @@ private fun SwipeableQueueRow(
             .onSizeChanged { widthPx = it.width.coerceAtLeast(1) }
     ) {
 
-        // Fondo con la acción (solo mientras se desliza).
         if (dragX != 0f) {
             val removing = dragX < 0f
 
@@ -254,7 +235,11 @@ private fun SwipeableQueueRow(
                 }
 
                 Text(
-                    text = if (removing) "Quitar" else "Reproducir después",
+                    text = if (removing) {
+                        stringResource(R.string.action_remove)
+                    } else {
+                        stringResource(R.string.action_play_next)
+                    },
                     color = Color.White,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold
@@ -277,8 +262,6 @@ private fun SwipeableQueueRow(
             modifier = Modifier
                 .offset { IntOffset(dragX.roundToInt(), 0) }
                 .clip(RoundedCornerShape(14.dp))
-                // Mientras se desliza, la fila se vuelve opaca para tapar
-                // el fondo de la acción; en reposo es transparente.
                 .background(
                     if (dragX != 0f) Color(0xFF1B1720) else Color.Transparent
                 )
@@ -299,7 +282,6 @@ private fun SwipeableQueueRow(
 
                         when {
                             remove -> {
-                                // Sale por la izquierda y se quita de la cola.
                                 animate(
                                     initialValue = dragX,
                                     targetValue = -widthPx.toFloat(),
@@ -401,7 +383,7 @@ private fun QueueRow(
         if (highlighted) {
             Icon(
                 imageVector = Icons.Filled.GraphicEq,
-                contentDescription = "Reproduciendo",
+                contentDescription = stringResource(R.string.queue_playing),
                 tint = Accent,
                 modifier = Modifier.padding(end = 8.dp)
             )

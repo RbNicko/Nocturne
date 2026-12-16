@@ -10,7 +10,6 @@ data class AudioTrack(
     val duration: Long,
     val uri: Uri,
 
-    // Metadatos locales complementarios
     val albumArtist: String? = null,
     val genre: String? = null,
     val year: Int? = null,
@@ -18,10 +17,8 @@ data class AudioTrack(
     val trackNumber: Int? = null,
     val discNumber: Int? = null,
 
-    // Identificador externo
     val isrc: String? = null,
 
-    // Calidad y formato de audio
     val audioFormat: String? = null,
     val audioQuality: String? = null,
     val isDolbyAtmos: Boolean? = null

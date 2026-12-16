@@ -23,6 +23,8 @@ internal fun ImmersiveLyricsLayer(
     state: LyricsUiState,
     lyricsAnimationSettings: LyricsAnimationSettings,
     positionMs: () -> Long,
+    isPlaying: Boolean,
+    seekRevision: Int,
     onSeek: (Long) -> Unit,
     onRetry: () -> Unit,
     onDismiss: () -> Unit,
@@ -37,7 +39,9 @@ internal fun ImmersiveLyricsLayer(
         LyricsOverlay(
             state = state,
             positionMs = positionMs,
+            isPlaying = isPlaying,
             onSeek = onSeek,
+            seekRevision = seekRevision,
             onRetry = onRetry,
             onDismiss = onDismiss,
             activeLineOffsetFraction = 0.20f,

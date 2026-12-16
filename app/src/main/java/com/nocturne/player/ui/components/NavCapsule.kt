@@ -45,28 +45,19 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.nocturne.player.PlaybackUiState
+import com.nocturne.player.R
 import com.nocturne.player.ui.theme.*
 
-/**
- * Controla cuánto está oculta la cápsula de navegación.
- *
- * Escucha el scroll de cualquier lista que esté dentro del contenedor
- * donde se aplique [connection]: al bajar por la lista la cápsula se va
- * escondiendo poco a poco, y al subir vuelve a su lugar. Si el usuario
- * suelta el dedo a medias, la cápsula termina de esconderse (o de salir)
- * con una animación suave.
- */
 @Stable
 class CapsuleScrollState {
 
-    // Cuántos píxeles lleva desplazada hacia abajo (0 = visible por completo).
     var hiddenPx by mutableFloatStateOf(0f)
         private set
 
-    // Alto total de la cápsula, incluyendo sus márgenes. Lo informa la propia cápsula.
     var heightPx by mutableFloatStateOf(0f)
 
     val connection = object : NestedScrollConnection {
@@ -76,11 +67,9 @@ class CapsuleScrollState {
             source: NestedScrollSource
         ): Offset {
             if (heightPx > 0f) {
-                // available.y < 0 significa que se baja por la lista.
                 hiddenPx = (hiddenPx - available.y).coerceIn(0f, heightPx)
             }
 
-            // No consumimos nada: la lista se mueve con normalidad.
             return Offset.Zero
         }
 
@@ -93,7 +82,6 @@ class CapsuleScrollState {
         }
     }
 
-    // Termina de esconder o de mostrar la cápsula, según lo que esté más cerca.
     suspend fun settle() {
         if (heightPx <= 0f) return
 
@@ -106,7 +94,6 @@ class CapsuleScrollState {
         }
     }
 
-    // Vuelve a mostrar la cápsula con una animación.
     suspend fun show() {
         if (hiddenPx != 0f) {
             animate(hiddenPx, 0f) { value, _ ->
@@ -126,28 +113,20 @@ private val tabIcons: List<ImageVector> = listOf(
     Icons.Filled.Settings
 )
 
-private val tabLabels = listOf(
-    "Inicio",
-    "Biblioteca",
-    "Ajustes"
+private val tabLabelRes = listOf(
+    R.string.tab_home,
+    R.string.tab_library,
+    R.string.tab_settings
 )
 
-/**
- * Barra inferior flotante.
- *
- * - En Inicio: el icono de "Inicio" se reemplaza por la portada de la
- *   canción actual, con un contorno que se llena según avanza.
- * - En el resto de pantallas: aparece encima de la cápsula el mini
- *   reproductor alargado (portada, título, artista y pausa).
- *
- * Todo el conjunto se oculta junto con el scroll.
- */
+
 @Composable
 fun NavCapsule(
     selectedTab: Int,
     onTabClick: (Int) -> Unit,
     scrollState: CapsuleScrollState,
     playback: PlaybackUiState,
+    miniPlayerEffect: String,
     positionMs: () -> Long,
     onTogglePlayPause: () -> Unit,
     onPreviousTrack: () -> Unit,
@@ -161,11 +140,9 @@ fun NavCapsule(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            // Debe ir antes de los márgenes para medir el conjunto completo.
             .onSizeChanged { size ->
                 scrollState.heightPx = size.height.toFloat()
             }
-            // Se lee dentro del bloque para no recomponer en cada frame.
             .graphicsLayer {
                 translationY = scrollState.hiddenPx
             }
@@ -187,12 +164,15 @@ fun NavCapsule(
                 exit = fadeOut() + shrinkVertically()
             ) {
                 Column {
-                    MiniPlayerBar(
-                        playback = playback,
-                        onTogglePlayPause = onTogglePlayPause,
-                        onClick = onOpenPlayer,
-                        modifier = Modifier.padding(horizontal = 22.dp)
-                    )
+                MiniPlayerBar(
+                    playback = playback,
+                    miniPlayerEffect = miniPlayerEffect,
+                    onTogglePlayPause = onTogglePlayPause,
+                    onPreviousTrack = onPreviousTrack,
+                    onNextTrack = onNextTrack,
+                    onClick = onOpenPlayer,
+                    modifier = Modifier.padding(horizontal = 22.dp)
+                )
 
                     Spacer(modifier = Modifier.height(10.dp))
                 }
@@ -209,8 +189,6 @@ fun NavCapsule(
 
                     val selected = selectedTab == index
 
-                    // En Inicio, con música cargada, la pestaña de inicio
-                    // muestra la portada en lugar del icono.
                     val showOrb =
                         index == 0 && selectedTab == 0 && playback.hasMedia
 
@@ -280,7 +258,7 @@ fun NavCapsule(
                         } else {
                             Icon(
                                 imageVector = icon,
-                                contentDescription = tabLabels[index],
+                                contentDescription = stringResource(tabLabelRes[index]),
                                 tint = if (selected) SecondaryAccent else TextSecondary,
                                 modifier = Modifier.size(26.dp)
                             )

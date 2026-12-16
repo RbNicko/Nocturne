@@ -24,15 +24,12 @@ class PlaybackController(
         ComponentName(context, PlaybackService::class.java)
     )
 
-    // Estado que observa la interfaz (canción actual, si suena, etc.).
     private val _state = MutableStateFlow(PlaybackUiState())
     val state: StateFlow<PlaybackUiState> = _state.asStateFlow()
 
-    // Canción actual y las que vienen después, en el orden en que sonarán.
     private val _queue = MutableStateFlow<List<QueueItem>>(emptyList())
     val queue: StateFlow<List<QueueItem>> = _queue.asStateFlow()
 
-    // Se avisa de cualquier cambio del reproductor y se actualiza el estado.
     private val playerListener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
             publish()
@@ -58,7 +55,6 @@ class PlaybackController(
             {
                 controller?.addListener(playerListener)
 
-                // Si la música ya estaba sonando, se refleja de inmediato.
                 publish()
                 publishQueue()
 
@@ -81,6 +77,7 @@ class PlaybackController(
         val player = controller ?: return
 
         val item = player.currentMediaItem
+
         val metadata = item?.mediaMetadata
 
         val duration = player.duration.takeIf { it > 0L }
@@ -101,7 +98,6 @@ class PlaybackController(
         )
     }
 
-    // Recorre la lista en el orden de reproducción (respeta el modo aleatorio).
     private fun publishQueue() {
         val player = controller ?: return
         val timeline = player.currentTimeline
@@ -143,7 +139,6 @@ class PlaybackController(
         _queue.value = items
     }
 
-    // Salta a una canción de la cola y la reproduce.
     fun playQueueItem(index: Int) {
         val player = controller ?: return
 
@@ -155,8 +150,6 @@ class PlaybackController(
         controller?.removeMediaItem(index)
     }
 
-    // "Reproducir después": coloca la canción justo después de la actual.
-    // Con el modo aleatorio no se puede, porque el orden lo decide el reproductor.
     fun moveQueueItemNext(index: Int) {
         val player = controller ?: return
 
@@ -225,12 +218,9 @@ class PlaybackController(
     }
 
     fun previous() {
-        // Si la canción lleva más de unos segundos, vuelve a su inicio;
-        // si no, pasa a la anterior.
         controller?.seekToPrevious()
     }
 
-    // Pasa siempre a la canción anterior (al deslizar la portada).
     fun previousItem() {
         controller?.seekToPreviousMediaItem()
     }

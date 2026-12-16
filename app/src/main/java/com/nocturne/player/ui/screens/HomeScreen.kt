@@ -14,10 +14,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nocturne.player.R
 import com.nocturne.player.data.RankedTrack
 import com.nocturne.player.data.AlbumInfo
 import com.nocturne.player.data.ArtistInfo
@@ -46,17 +48,17 @@ fun HomeScreen(
         .get(Calendar.HOUR_OF_DAY)
 
     val greeting = when (currentHour) {
-        in 5..11 -> "Buenos días."
-        in 12..18 -> "Buenas tardes."
-        else -> "Buenas noches."
+        in 5..11 -> stringResource(R.string.greeting_morning)
+        in 12..18 -> stringResource(R.string.greeting_afternoon)
+        else -> stringResource(R.string.greeting_evening)
     }
 
     val periods = listOf(
-        "DÍA",
-        "SEMANA",
-        "MES",
-        "AÑO",
-        "TODO"
+        stringResource(R.string.period_day),
+        stringResource(R.string.period_week),
+        stringResource(R.string.period_month),
+        stringResource(R.string.period_year),
+        stringResource(R.string.period_all)
     )
 
     LazyColumn(
@@ -77,7 +79,7 @@ fun HomeScreen(
             ) {
                 Column {
                     Text(
-                        text = "NOCTURNE",
+                        text = stringResource(R.string.app_name).uppercase(),
                         color = TextPrimary,
                         fontSize = 25.sp,
                         fontWeight = FontWeight.Bold,
@@ -85,7 +87,7 @@ fun HomeScreen(
                     )
 
                     Text(
-                        text = "Tu música. Tu espacio.",
+                        text = stringResource(R.string.app_tagline),
                         color = TextSecondary,
                         fontSize = 13.sp
                     )
@@ -99,7 +101,7 @@ fun HomeScreen(
                 ) {
                    androidx.compose.material3.Icon(
                        imageVector = androidx.compose.material.icons.Icons.Filled.DarkMode,
-                       contentDescription = "Nocturne",
+                       contentDescription = stringResource(R.string.app_name),
                        tint = Accent,
                        modifier = Modifier.size(25.dp)
                    )
@@ -127,7 +129,7 @@ fun HomeScreen(
 
         item {
             Text(
-                text = "TOP 15",
+                text = stringResource(R.string.home_top_15),
                 color = TextSecondary,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
@@ -194,7 +196,7 @@ fun HomeScreen(
                            contentAlignment = Alignment.CenterStart
                        ) {
                            Text(
-                               text = "Aún no hay reproducciones registradas.",
+                               text = stringResource(R.string.home_no_plays),
                                color = TextSecondary,
                                fontSize = 12.sp
                            )

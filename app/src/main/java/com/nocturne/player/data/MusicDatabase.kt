@@ -9,9 +9,10 @@ import androidx.room.RoomDatabase
         FavoriteEntity::class,
         PlayStatsEntity::class,
         DailyPlayStatsEntity::class,
-        PlaybackEventEntity::class
+        PlaybackEventEntity::class,
+        MotionArtworkEntity::class
     ],
-    version = 7,
+    version = 8,
     exportSchema = false
 )
 abstract class MusicDatabase : RoomDatabase() {
@@ -25,4 +26,6 @@ abstract class MusicDatabase : RoomDatabase() {
     abstract fun dailyPlayStatsDao(): DailyPlayStatsDao
 
     abstract fun playbackEventDao(): PlaybackEventDao
+
+    abstract fun motionArtworkDao(): MotionArtworkDao
 }

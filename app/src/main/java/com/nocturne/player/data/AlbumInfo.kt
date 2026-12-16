@@ -1,5 +1,8 @@
 package com.nocturne.player.data
 
+import android.content.Context
+import com.nocturne.player.R
+
 data class AlbumInfo(
     val title: String,
     val artist: String,
@@ -23,7 +26,6 @@ data class AlbumInfo(
             val second = ranked.getOrNull(1) ?: return firstLabel
             val third = ranked.getOrNull(2)
 
-            // Include the runner-up only when it has a clear lead over third place.
             if (third != null && second.value <= third.value) {
                 return firstLabel
             }
@@ -32,30 +34,29 @@ data class AlbumInfo(
             return "$firstLabel · $secondLabel"
         }
 
-    val audioFormat: String
-        get() {
-            val formats = tracks
-                .mapNotNull { it.audioFormat?.takeIf(String::isNotBlank) }
-                .distinct()
+    fun audioFormat(context: Context): String {
+        val formats = tracks
+            .mapNotNull { it.audioFormat?.takeIf(String::isNotBlank) }
+            .distinct()
 
-            return when {
-                formats.isEmpty() -> "No disponible"
-                formats.size == 1 -> formats.first()
-                else -> "Varios formatos"
-            }
+        return when {
+            formats.isEmpty() -> context.getString(R.string.info_unavailable)
+            formats.size == 1 -> formats.first()
+            else -> context.getString(R.string.info_various_formats)
         }
+    }
 
-    val audioQuality: String
-        get() {
-            val qualities = tracks
-                .mapNotNull { it.audioQuality?.takeIf(String::isNotBlank) }
-                .distinct()
+    fun audioQuality(context: Context): String {
+        val qualities = tracks
+            .mapNotNull { it.audioQuality?.takeIf(String::isNotBlank) }
+            .distinct()
 
-            return when {
-                qualities.isEmpty() -> "No disponible"
-                qualities.size > 1 -> "Mixta"
-                tracks.any { it.audioQuality.isNullOrBlank() } -> "Parcial"
-                else -> qualities.first()
-            }
+        return when {
+            qualities.isEmpty() -> context.getString(R.string.info_unavailable)
+            qualities.size > 1 -> context.getString(R.string.info_mixed)
+            tracks.any { it.audioQuality.isNullOrBlank() } ->
+                context.getString(R.string.info_partial)
+            else -> qualities.first()
         }
+    }
 }

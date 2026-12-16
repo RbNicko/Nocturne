@@ -29,7 +29,6 @@ import kotlinx.coroutines.delay
 
 private const val UNIVERSAL_VIDEO_LEAD_MS = 700L
 
-/** Video visual colocado sobre la portada y debajo de los controles del reproductor. */
 @Composable
 internal fun VideoOverlayLayer(
     videoUri: Uri?,
@@ -65,8 +64,6 @@ internal fun VideoOverlayLayer(
         }
     }
 
-    // Solo resincroniza después de un salto real de posición (seek o cambio de
-    // pista). Buscar de nuevo durante el arranque hace que VideoView repita frames.
     LaunchedEffect(videoView, videoUri, visible, offsetMs) {
         if (visible && videoView.prepared) {
             val target = (latestAudioPositionMs.value.invoke() + UNIVERSAL_VIDEO_LEAD_MS - offsetMs)

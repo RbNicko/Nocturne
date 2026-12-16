@@ -1,5 +1,6 @@
 package com.nocturne.player.ui.screens
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -18,6 +19,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,23 +32,25 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.activity.compose.BackHandler
+import com.nocturne.player.R
 import com.nocturne.player.ui.theme.*
 import kotlin.math.roundToInt
 import com.nocturne.player.lyrics.animation.LyricsAnimationSettings
 
 private enum class SettingsMenu(
-    val title: String,
-    val subtitle: String,
+    @StringRes val titleRes: Int,
+    @StringRes val subtitleRes: Int,
     val icon: ImageVector
 ) {
-    LIBRARY("Librería y Organización", "Carpetas y contenido de tu biblioteca", Icons.Filled.Folder),
-    PLAYBACK("Reproducción", "Letras y opciones del reproductor", Icons.Filled.FormatQuote),
-    APPEARANCE("Apariencia y Comportamiento", "Personaliza la experiencia", Icons.Filled.Palette),
-    STORAGE("Almacenamiento y Caché", "Espacio y datos temporales", Icons.Filled.Storage)
+    LIBRARY(R.string.settings_library_title, R.string.settings_library_subtitle, Icons.Filled.Folder),
+    PLAYBACK(R.string.settings_playback_title, R.string.settings_playback_subtitle, Icons.Filled.FormatQuote),
+    APPEARANCE(R.string.settings_appearance_title, R.string.settings_appearance_subtitle, Icons.Filled.Palette),
+    STORAGE(R.string.settings_storage_title, R.string.settings_storage_subtitle, Icons.Filled.Storage)
 }
 
 @Composable
@@ -55,6 +61,8 @@ fun SettingsScreen(
     onOnlineLyricsChange: (Boolean) -> Unit,
     miniLyricsPreviewEnabled: Boolean,
     onMiniLyricsPreviewChange: (Boolean) -> Unit,
+    miniPlayerEffect: String,
+    onMiniPlayerEffectChange: (String) -> Unit,
     lyricsAnimationSettings: LyricsAnimationSettings,
     onLyricsAnimationSettingsChange: (LyricsAnimationSettings) -> Unit,
     accentColorArgb: Int,
@@ -68,6 +76,7 @@ fun SettingsScreen(
 ) {
     var selectedMenu by remember { mutableStateOf<SettingsMenu?>(null) }
     var showAccentColorDialog by remember { mutableStateOf(false) }
+    var showMiniPlayerEffectDialog by remember { mutableStateOf(false) }
 
     BackHandler(enabled = selectedMenu != null) {
         selectedMenu = null
@@ -81,7 +90,7 @@ fun SettingsScreen(
     ) {
         item {
             Text(
-                text = "AJUSTES",
+                text = stringResource(R.string.settings_title),
                 color = TextSecondary,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
@@ -92,7 +101,7 @@ fun SettingsScreen(
 
             if (selectedMenu == null) {
                 Text(
-                    text = "Tu espacio.",
+                    text = stringResource(R.string.settings_subtitle),
                     color = TextPrimary,
                     fontSize = 29.sp,
                     fontWeight = FontWeight.Bold
@@ -104,8 +113,8 @@ fun SettingsScreen(
                 menus.forEachIndexed { index, menu ->
                     SettingsItem(
                         icon = menu.icon,
-                        title = menu.title,
-                        subtitle = menu.subtitle,
+                        title = stringResource(menu.titleRes),
+                        subtitle = stringResource(menu.subtitleRes),
                         onClick = { selectedMenu = menu }
                     )
                     if (index != menus.lastIndex) {
@@ -119,13 +128,13 @@ fun SettingsScreen(
                     IconButton(onClick = { selectedMenu = null }) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Volver a Ajustes",
+                            contentDescription = stringResource(R.string.settings_back),
                             tint = TextPrimary
                         )
                     }
 
                     Text(
-                        text = selectedMenu!!.title,
+                        text = stringResource(selectedMenu!!.titleRes),
                         color = TextPrimary,
                         fontSize = 23.sp,
                         fontWeight = FontWeight.Bold
@@ -137,43 +146,42 @@ fun SettingsScreen(
                 when (selectedMenu) {
                     SettingsMenu.LIBRARY -> SettingsItem(
                         icon = Icons.Filled.Folder,
-                        title = "Carpetas excluidas",
+                        title = stringResource(R.string.settings_excluded_folders),
                         subtitle = when (excludedFoldersCount) {
-                            0 -> "Ninguna"
-                            1 -> "1 carpeta"
-                            else -> "$excludedFoldersCount carpetas"
+                            0 -> stringResource(R.string.settings_folders_none)
+                            1 -> stringResource(R.string.settings_folder_count, 1)
+                            else -> stringResource(R.string.settings_folder_count, excludedFoldersCount)
                         },
                         onClick = onOpenExcludedFolders
                     )
 
                     SettingsMenu.PLAYBACK -> Column {
-                        SettingsSectionTitle("LETRAS")
+                        SettingsSectionTitle(stringResource(R.string.settings_section_lyrics))
                         Spacer(modifier = Modifier.height(12.dp))
                         SettingsSwitchItem(
                             icon = Icons.Filled.FormatQuote,
-                            title = "Letras en línea",
-                            subtitle = "Si la canción no trae letra, buscarla en internet " +
-                                "(LRCLIB). Se envía el título, artista y duración.",
+                            title = stringResource(R.string.settings_online_lyrics_title),
+                            subtitle = stringResource(R.string.settings_online_lyrics_subtitle),
                             checked = onlineLyricsEnabled,
                             onCheckedChange = onOnlineLyricsChange
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         SettingsSwitchItem(
                             icon = Icons.Filled.FormatQuote,
-                            title = "Mini visualizador de letras",
-                            subtitle = "Muestra la línea actual encima del título de la canción.",
+                            title = stringResource(R.string.settings_mini_lyrics_title),
+                            subtitle = stringResource(R.string.settings_mini_lyrics_subtitle),
                             checked = miniLyricsPreviewEnabled,
                             onCheckedChange = onMiniLyricsPreviewChange
                         )
                         Spacer(modifier = Modifier.height(24.dp))
 
-                        SettingsSectionTitle("ANIMACIONES")
+                        SettingsSectionTitle(stringResource(R.string.settings_section_animations))
                         Spacer(modifier = Modifier.height(12.dp))
 
                         SettingsSwitchItem(
                             icon = Icons.Filled.FormatQuote,
-                            title = "Animaciones de letras",
-                            subtitle = "Activa las transiciones animadas al cambiar de línea.",
+                            title = stringResource(R.string.settings_lyrics_animations_title),
+                            subtitle = stringResource(R.string.settings_lyrics_animations_subtitle),
                             checked = lyricsAnimationSettings.animationsEnabled,
                             onCheckedChange = {
                                 onLyricsAnimationSettingsChange(
@@ -188,8 +196,8 @@ fun SettingsScreen(
 
                         SettingsSwitchItem(
                             icon = Icons.Filled.FormatQuote,
-                            title = "Reducir movimiento",
-                            subtitle = "Reduce los efectos y las transiciones para priorizar el rendimiento.",
+                            title = stringResource(R.string.settings_reduce_motion_title),
+                            subtitle = stringResource(R.string.settings_reduce_motion_subtitle),
                             checked = lyricsAnimationSettings.reduceMotion,
                             onCheckedChange = {
                                 onLyricsAnimationSettingsChange(
@@ -204,8 +212,8 @@ fun SettingsScreen(
 
                         SettingsSwitchItem(
                             icon = Icons.Filled.FormatQuote,
-                            title = "Letras y más letras?!",
-                            subtitle = "Por que nunca es suficiente animación en mis letras. Activa los efectos especiales.",
+                            title = stringResource(R.string.settings_special_effects_title),
+                            subtitle = stringResource(R.string.settings_special_effects_subtitle),
                             checked = lyricsAnimationSettings.specialEffectsEnabled,
                             onCheckedChange = {
                                 onLyricsAnimationSettingsChange(
@@ -215,12 +223,10 @@ fun SettingsScreen(
                                 )
                             }
                         )
-                    
 
-                        
                         Spacer(modifier = Modifier.height(24.dp))
 
-                        SettingsSectionTitle("EFECTOS VISUALES")
+                        SettingsSectionTitle(stringResource(R.string.settings_section_visual_effects))
                         Spacer(modifier = Modifier.height(12.dp))
 
                         val individualEffectsEnabled =
@@ -229,8 +235,8 @@ fun SettingsScreen(
 
                         SettingsSwitchItem(
                             icon = Icons.Filled.FormatQuote,
-                            title = "Opacidad de líneas",
-                            subtitle = "Atenúa las líneas que están alejadas de la canción actual.",
+                            title = stringResource(R.string.settings_line_opacity_title),
+                            subtitle = stringResource(R.string.settings_line_opacity_subtitle),
                             checked = lyricsAnimationSettings.lineOpacityEnabled,
                             onCheckedChange = {
                                 onLyricsAnimationSettingsChange(
@@ -245,8 +251,8 @@ fun SettingsScreen(
 
                         SettingsSwitchItem(
                             icon = Icons.Filled.FormatQuote,
-                            title = "Desenfoque de líneas",
-                            subtitle = "Aplica desenfoque progresivo a las líneas secundarias.",
+                            title = stringResource(R.string.settings_line_blur_title),
+                            subtitle = stringResource(R.string.settings_line_blur_subtitle),
                             checked = lyricsAnimationSettings.lineBlurEnabled,
                             onCheckedChange = {
                                 onLyricsAnimationSettingsChange(
@@ -261,8 +267,8 @@ fun SettingsScreen(
 
                         SettingsSwitchItem(
                             icon = Icons.Filled.FormatQuote,
-                            title = "Desplazamiento de líneas",
-                            subtitle = "Desplaza ligeramente la línea activa durante su transición.",
+                            title = stringResource(R.string.settings_line_translation_title),
+                            subtitle = stringResource(R.string.settings_line_translation_subtitle),
                             checked = lyricsAnimationSettings.lineTranslationEnabled,
                             onCheckedChange = {
                                 onLyricsAnimationSettingsChange(
@@ -277,8 +283,8 @@ fun SettingsScreen(
 
                         SettingsSwitchItem(
                             icon = Icons.Filled.FormatQuote,
-                            title = "Escala de línea activa",
-                            subtitle = "Resalta la línea actual mediante un ligero aumento de tamaño.",
+                            title = stringResource(R.string.settings_line_scale_title),
+                            subtitle = stringResource(R.string.settings_line_scale_subtitle),
                             checked = lyricsAnimationSettings.lineScaleEnabled,
                             onCheckedChange = {
                                 onLyricsAnimationSettingsChange(
@@ -293,8 +299,8 @@ fun SettingsScreen(
 
                         SettingsSwitchItem(
                             icon = Icons.Filled.FormatQuote,
-                            title = "Glow por palabra",
-                            subtitle = "Resalta las palabras conforme se cantan.",
+                            title = stringResource(R.string.settings_word_glow_title),
+                            subtitle = stringResource(R.string.settings_word_glow_subtitle),
                             checked = lyricsAnimationSettings.wordGlowEnabled,
                             onCheckedChange = {
                                 onLyricsAnimationSettingsChange(
@@ -306,12 +312,28 @@ fun SettingsScreen(
                         )
                     }
 
-                    SettingsMenu.APPEARANCE -> SettingsItem(
+            SettingsMenu.APPEARANCE -> {
+                Column {
+                    SettingsItem(
                         icon = SettingsMenu.APPEARANCE.icon,
-                        title = "Paleta de colores",
-                        subtitle = "Cambia el color principal de la aplicación",
+                        title = stringResource(R.string.settings_color_palette_title),
+                        subtitle = stringResource(R.string.settings_color_palette_subtitle),
                         onClick = { showAccentColorDialog = true }
                     )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    SettingsItem(
+                        icon = Icons.Filled.Palette,
+                        title = stringResource(R.string.settings_miniplayer_effects_title),
+                        subtitle = stringResource(
+                            R.string.settings_miniplayer_effects_current,
+                            miniPlayerEffectLabel(miniPlayerEffect)
+                        ),
+                        onClick = { showMiniPlayerEffectDialog = true }
+                    )
+                }
+            }
 
                     SettingsMenu.STORAGE -> StorageUsageSection(
                         musicLibraryBytes = musicLibrarySizeBytes,
@@ -337,7 +359,84 @@ fun SettingsScreen(
             }
         )
     }
+
+        if (showMiniPlayerEffectDialog) {
+        MiniPlayerEffectDialog(
+            selectedEffect = miniPlayerEffect,
+            onSelect = onMiniPlayerEffectChange,
+            onDismiss = { showMiniPlayerEffectDialog = false }
+        )
+    }
 }
+
+@Composable
+private fun MiniPlayerEffectDialog(
+    selectedEffect: String,
+    onSelect: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val effects = listOf(
+        "NONE" to stringResource(R.string.effect_none),
+        "WAVE" to stringResource(R.string.effect_wave),
+        "GLOW_WAVE" to stringResource(R.string.effect_glow_wave),
+        "PARTICLE_WAVE" to stringResource(R.string.effect_particle_wave),
+        "RAIN" to stringResource(R.string.effect_rain)
+    )
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(stringResource(R.string.settings_miniplayer_effects_title))
+        },
+        text = {
+            Column {
+                effects.forEach { (value, label) ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable {
+                                onSelect(value)
+                                onDismiss()
+                            }
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(
+                            selected = selectedEffect == value,
+                            onClick = {
+                                onSelect(value)
+                                onDismiss()
+                            }
+                        )
+
+                        Text(
+                            text = label,
+                            color = TextPrimary,
+                            modifier = Modifier.padding(start = 8.dp)
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_close))
+            }
+        },
+        containerColor = SurfaceDark
+    )
+}
+
+@Composable
+private fun miniPlayerEffectLabel(effect: String): String =
+    when (effect) {
+        "WAVE" -> stringResource(R.string.effect_wave)
+        "GLOW_WAVE" -> stringResource(R.string.effect_glow_wave)
+        "PARTICLE_WAVE" -> stringResource(R.string.effect_particle_wave)
+        "RAIN" -> stringResource(R.string.effect_rain)
+        else -> stringResource(R.string.effect_none)
+    }
 
 @Composable
 private fun SettingsSectionTitle(text: String) {
@@ -486,20 +585,20 @@ private fun StorageUsageSection(
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
-            text = "Espacio utilizado",
+            text = stringResource(R.string.settings_storage_used),
             color = TextPrimary,
             fontSize = 16.sp,
             fontWeight = FontWeight.SemiBold
         )
         Spacer(modifier = Modifier.height(6.dp))
         Text(
-            text = "La barra representa el almacenamiento total del dispositivo. El espacio restante aparece en gris.",
+            text = stringResource(R.string.settings_storage_bar_description),
             color = TextSecondary,
             fontSize = 12.sp
         )
         Spacer(modifier = Modifier.height(6.dp))
         Text(
-            text = "Total: ${formatStorageBytes(totalBytes)}",
+            text = stringResource(R.string.settings_storage_total, formatStorageBytes(totalBytes)),
             color = TextSecondary,
             fontSize = 12.sp
         )
@@ -540,21 +639,21 @@ private fun StorageUsageSection(
 
         Spacer(modifier = Modifier.height(18.dp))
         StorageUsageLegend(
-            label = "Biblioteca de música",
+            label = stringResource(R.string.settings_storage_library),
             bytes = safeLibraryBytes,
             percent = libraryPercent,
             color = Accent
         )
         Spacer(modifier = Modifier.height(14.dp))
         StorageUsageLegend(
-            label = "Caché de la aplicación",
+            label = stringResource(R.string.settings_storage_cache),
             bytes = safeCacheBytes,
             percent = cachePercent,
             color = SecondaryAccent.copy(alpha = 0.58f)
         )
         Spacer(modifier = Modifier.height(14.dp))
         StorageUsageLegend(
-            label = "Resto del almacenamiento",
+            label = stringResource(R.string.settings_storage_rest),
             bytes = remainingBytes,
             percent = remainingPercent,
             color = Color(0xFF59595F)

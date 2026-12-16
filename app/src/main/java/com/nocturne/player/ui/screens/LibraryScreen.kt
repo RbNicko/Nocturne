@@ -10,9 +10,11 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nocturne.player.R
 import com.nocturne.player.data.AudioTrack
 import com.nocturne.player.data.ArtistInfo
 import com.nocturne.player.data.AlbumInfo
@@ -20,6 +22,13 @@ import com.nocturne.player.ui.components.SongItem
 import com.nocturne.player.data.FavoriteEntity
 import com.nocturne.player.ui.theme.*
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.ui.Alignment
+import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.layout.size
+import com.nocturne.player.ui.components.liquidGlassSurface
 
 @Composable
 fun LibraryScreen(
@@ -29,6 +38,8 @@ fun LibraryScreen(
     favoriteTracks: List<FavoriteEntity>,
     onTrackFavoriteClick: (AudioTrack) -> Unit,
     onTrackClick: (List<AudioTrack>, Int) -> Unit,
+    onShuffleClick: (List<AudioTrack>) -> Unit,
+    fabBottomOffset: androidx.compose.ui.unit.Dp,
     isLoading: Boolean,
     hasPermission: Boolean,
     searchText: String,
@@ -45,8 +56,6 @@ fun LibraryScreen(
 
     val normalizedSearch = searchText.trim()
 
-    // Se calcula una sola vez por cambio de favoritos (antes se recorría
-    // la lista completa de favoritos por cada fila).
     val favoriteTrackIds = remember(favoriteTracks) {
         favoriteTracks.mapTo(HashSet()) { it.itemId }
     }
@@ -96,20 +105,23 @@ fun LibraryScreen(
         }
     }
 
-    LazyColumn(
-        state = listState,
-        modifier = modifier
-            .fillMaxSize()
-            .padding(horizontal = 22.dp),
-        contentPadding = PaddingValues(
-            top = 28.dp,
-            bottom = 28.dp
-        )
+    Box(
+        modifier = modifier.fillMaxSize()
     ) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 22.dp),
+            contentPadding = PaddingValues(
+                top = 28.dp,
+                bottom = 28.dp
+            )
+        ) {
 
         item {
             Text(
-                text = "BIBLIOTECA",
+                text = stringResource(R.string.library_title),
                 color = TextSecondary,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
@@ -119,7 +131,7 @@ fun LibraryScreen(
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                text = "Tu música.",
+                text = stringResource(R.string.library_heading),
                 color = TextPrimary,
                 fontSize = 29.sp,
                 fontWeight = FontWeight.Bold
@@ -133,7 +145,7 @@ fun LibraryScreen(
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
             ) {
                 Text(
-                    text = "${tracks.size} canciones en tu colección",
+                    text = stringResource(R.string.library_track_count, tracks.size),
                     color = TextSecondary,
                     fontSize = 12.sp
                 )
@@ -144,7 +156,7 @@ fun LibraryScreen(
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Refresh,
-                        contentDescription = "Actualizar biblioteca",
+                        contentDescription = stringResource(R.string.library_refresh),
                         tint = if (!isLoading && hasPermission) {
                             Accent
                         } else {
@@ -162,7 +174,7 @@ fun LibraryScreen(
                 modifier = Modifier.fillMaxWidth(),
                 placeholder = {
                     Text(
-                        "Buscar canciones, artistas o álbumes...",
+                        stringResource(R.string.library_search_hint),
                         color = TextSecondary
                     )
                 },
@@ -184,9 +196,9 @@ fun LibraryScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 listOf(
-                    "Canciones",
-                    "Artistas",
-                    "Álbumes"
+                    stringResource(R.string.library_tab_songs),
+                    stringResource(R.string.library_tab_artists),
+                    stringResource(R.string.library_tab_albums)
                 ).forEachIndexed { index, section ->
 
                     TextButton(
@@ -209,9 +221,9 @@ fun LibraryScreen(
 
             Text(
                 text = when (selectedLibrarySection) {
-                    0 -> "TODAS LAS CANCIONES"
-                    1 -> "TODOS LOS ARTISTAS"
-                    else -> "TODOS LOS ÁLBUMES"
+                    0 -> stringResource(R.string.library_all_songs)
+                    1 -> stringResource(R.string.library_all_artists)
+                    else -> stringResource(R.string.library_all_albums)
                 },
                 color = TextSecondary,
                 fontSize = 11.sp,
@@ -226,7 +238,7 @@ fun LibraryScreen(
             !hasPermission -> {
                 item {
                     Text(
-                        text = "Nocturne necesita permiso para acceder a tu música.",
+                        text = stringResource(R.string.library_permission_needed),
                         color = TextSecondary,
                         fontSize = 14.sp
                     )
@@ -236,7 +248,7 @@ fun LibraryScreen(
                     Button(
                         onClick = onRequestPermission
                     ) {
-                        Text("Conceder permiso")
+                        Text(stringResource(R.string.library_grant_permission))
                     }
                 }
             }
@@ -250,7 +262,7 @@ fun LibraryScreen(
                     Spacer(modifier = Modifier.height(10.dp))
 
                     Text(
-                        text = "Buscando tu música...",
+                        text = stringResource(R.string.library_scanning),
                         color = TextSecondary
                     )
                 }
@@ -259,7 +271,7 @@ fun LibraryScreen(
             tracks.isEmpty() -> {
                 item {
                     Text(
-                        text = "Todavía no encontramos canciones.",
+                        text = stringResource(R.string.library_no_songs),
                         color = TextSecondary,
                         fontSize = 14.sp
                     )
@@ -272,7 +284,7 @@ fun LibraryScreen(
                     0 -> {
                         item {
                             Text(
-                                text = "${libraryTracks.size} canciones",
+                                text = stringResource(R.string.library_song_count, libraryTracks.size),
                                 color = TextSecondary,
                                 fontSize = 12.sp
                             )
@@ -283,7 +295,7 @@ fun LibraryScreen(
                         if (libraryTracks.isEmpty()) {
                             item {
                                 Text(
-                                    text = "No encontramos coincidencias.",
+                                    text = stringResource(R.string.library_no_matches),
                                     color = TextSecondary,
                                     fontSize = 14.sp
                                 )
@@ -317,7 +329,7 @@ fun LibraryScreen(
                     1 -> {
                         item {
                             Text(
-                                text = "${libraryArtists.size} artistas",
+                                text = stringResource(R.string.library_artist_count, libraryArtists.size),
                                 color = TextSecondary,
                                 fontSize = 12.sp
                             )
@@ -328,7 +340,7 @@ fun LibraryScreen(
                         if (libraryArtists.isEmpty()) {
                             item {
                                 Text(
-                                    text = "No encontramos artistas.",
+                                    text = stringResource(R.string.library_no_artists),
                                     color = TextSecondary
                                 )
                             }
@@ -339,7 +351,11 @@ fun LibraryScreen(
                             ) { artist ->
                                 SongItem(
                                     title = artist.name,
-                                    artist = "${artist.trackCount} canciones · ${artist.albumCount} álbumes",
+                                    artist = stringResource(
+                                        R.string.library_artist_stats,
+                                        artist.trackCount,
+                                        artist.albumCount
+                                    ),
                                     symbol = "♫",
                                     onClick = {
                                         onArtistClick(artist)
@@ -352,7 +368,7 @@ fun LibraryScreen(
                     2 -> {
                         item {
                             Text(
-                                text = "${libraryAlbums.size} álbumes",
+                                text = stringResource(R.string.library_album_count, libraryAlbums.size),
                                 color = TextSecondary,
                                 fontSize = 12.sp
                             )
@@ -363,7 +379,7 @@ fun LibraryScreen(
                         if (libraryAlbums.isEmpty()) {
                             item {
                                 Text(
-                                    text = "No encontramos álbumes.",
+                                    text = stringResource(R.string.library_no_albums),
                                     color = TextSecondary
                                 )
                             }
@@ -381,8 +397,12 @@ fun LibraryScreen(
                                     }
 
                                     append(" · ")
-                                    append(album.trackCount)
-                                    append(" canciones")
+                                    append(
+                                        stringResource(
+                                            R.string.library_song_count,
+                                            album.trackCount
+                                        )
+                                    )
                                 }
 
                                 SongItem(
@@ -397,6 +417,45 @@ fun LibraryScreen(
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+
+        if (selectedLibrarySection == 0 && libraryTracks.isNotEmpty()) {
+            FloatingActionButton(
+                onClick = {
+                    onShuffleClick(libraryTracks)
+                },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(
+                        end = 24.dp,
+                        bottom = fabBottomOffset + 24.dp
+                    )
+                    .size(58.dp),
+                shape = CircleShape,
+                containerColor = Color.Transparent,
+                contentColor = TextPrimary,
+                elevation = FloatingActionButtonDefaults.elevation(
+                    defaultElevation = 0.dp,
+                    pressedElevation = 0.dp,
+                    focusedElevation = 0.dp,
+                    hoveredElevation = 0.dp
+                )
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .liquidGlassSurface(CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Shuffle,
+                        contentDescription = stringResource(R.string.library_play_random),
+                        tint = TextPrimary,
+                        modifier = Modifier.size(25.dp)
+                    )
                 }
             }
         }

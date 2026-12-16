@@ -3,10 +3,6 @@ package com.nocturne.player
 import android.net.Uri
 import androidx.media3.common.Player
 
-/**
- * Lo que la interfaz necesita saber de la reproducción actual.
- * (La posición no va aquí porque cambia varias veces por segundo.)
- */
 data class PlaybackUiState(
     val hasMedia: Boolean = false,
     val mediaId: String? = null,
@@ -20,9 +16,7 @@ data class PlaybackUiState(
     val repeatMode: Int = Player.REPEAT_MODE_OFF
 )
 
-/** Una canción de la cola de reproducción. */
 data class QueueItem(
-    // Posición real dentro de la lista del reproductor.
     val index: Int,
     val mediaId: String,
     val title: String,

@@ -64,7 +64,8 @@ class VideoPlaybackController(context: Context) {
             _state.value = _state.value.copy(
                 isReady = false,
                 isPlaying = false,
-                errorMessage = error.message ?: "No se pudo reproducir el vídeo."
+                errorMessage = error.message
+                    ?: appContext.getString(R.string.video_play_error)
             )
         }
     }

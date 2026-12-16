@@ -1,0 +1,301 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Navegación y comunes -->
+    <string name="tab_home">Inicio</string>
+    <string name="tab_library">Biblioteca</string>
+    <string name="tab_settings">Ajustes</string>
+    <string name="action_back">Volver</string>
+    <string name="action_cancel">Cancelar</string>
+    <string name="action_accept">Aceptar</string>
+    <string name="action_close">Cerrar</string>
+    <string name="action_retry">Reintentar</string>
+    <string name="action_remove">Quitar</string>
+    <string name="action_play_next">Reproducir después</string>
+    <string name="action_more_options">Más opciones</string>
+    <string name="action_play">Reproducir</string>
+    <string name="action_pause">Pausar</string>
+    <string name="action_view_more">Ver más</string>
+
+    <!-- Inicio -->
+    <string name="app_name">Nocturne</string>
+    <string name="app_tagline">Tu música. Tu espacio.</string>
+    <string name="greeting_morning">Buenos días.</string>
+    <string name="greeting_afternoon">Buenas tardes.</string>
+    <string name="greeting_evening">Buenas noches.</string>
+    <string name="period_day">DÍA</string>
+    <string name="period_week">SEMANA</string>
+    <string name="period_month">MES</string>
+    <string name="period_year">AÑO</string>
+    <string name="period_all">TODO</string>
+    <string name="period_today">HOY</string>
+    <string name="home_top_15">TOP 15</string>
+    <string name="home_no_plays">Aún no hay reproducciones registradas.</string>
+    <string name="home_albums">ÁLBUMES</string>
+    <string name="home_no_albums">Aún no hay álbumes disponibles.</string>
+    <string name="home_artists">ARTISTAS</string>
+    <string name="home_no_artists">Aún no hay artistas disponibles.</string>
+    <string name="recent_tracks_title">RECIENTES</string>
+    <string name="recent_tracks_empty">Aún no hay reproducciones recientes.</string>
+    <string name="playback_time_title">TIEMPO DE REPRODUCCIÓN</string>
+    <string name="top_track_plays">%1$d reproducciones</string>
+
+    <!-- Biblioteca -->
+    <string name="library_title">BIBLIOTECA</string>
+    <string name="library_heading">Tu música.</string>
+    <string name="library_track_count">%1$d canciones en tu colección</string>
+    <string name="library_refresh">Actualizar biblioteca</string>
+    <string name="library_search_hint">Buscar canciones, artistas o álbumes...</string>
+    <string name="library_tab_songs">Canciones</string>
+    <string name="library_tab_artists">Artistas</string>
+    <string name="library_tab_albums">Álbumes</string>
+    <string name="library_all_songs">TODAS LAS CANCIONES</string>
+    <string name="library_all_artists">TODOS LOS ARTISTAS</string>
+    <string name="library_all_albums">TODOS LOS ÁLBUMES</string>
+    <string name="library_permission_needed">Nocturne necesita permiso para acceder a tu música.</string>
+    <string name="library_grant_permission">Conceder permiso</string>
+    <string name="library_scanning">Buscando tu música...</string>
+    <string name="library_no_songs">Todavía no encontramos canciones.</string>
+    <string name="library_no_matches">No encontramos coincidencias.</string>
+    <string name="library_no_artists">No encontramos artistas.</string>
+    <string name="library_no_albums">No encontramos álbumes.</string>
+    <string name="library_song_count">%1$d canciones</string>
+    <string name="library_artist_count">%1$d artistas</string>
+    <string name="library_album_count">%1$d álbumes</string>
+    <string name="library_artist_stats">%1$d canciones · %2$d álbumes</string>
+    <string name="library_play_random">Reproducir canciones aleatoriamente</string>
+
+    <!-- Artistas y álbumes -->
+    <string name="songs_upper">CANCIONES</string>
+    <string name="albums_upper">ÁLBUMES</string>
+    <string name="organize_upper">ORGANIZAR</string>
+    <string name="organize_change">Cambiar organización</string>
+    <string name="sort_alphabetical">Alfabético</string>
+    <string name="sort_local_top">Top 10 local</string>
+    <string name="sort_worldwide_top">Top 10 worldwide</string>
+    <string name="no_songs_available">No hay canciones disponibles.</string>
+    <string name="artist_info_soon">Información del artista próximamente.</string>
+    <string name="artist_no_albums">Todavía no hay álbumes disponibles.</string>
+    <string name="artist_featured_in">TAMBIÉN APARECE EN</string>
+    <string name="artist_no_collaborations">No hay colaboraciones disponibles.</string>
+    <string name="album_white_text">Texto blanco</string>
+    <string name="album_black_text">Texto negro</string>
+    <string name="album_color_options">Opciones de color</string>
+    <string name="album_shuffle">Reproducción aleatoria</string>
+    <string name="album_play">Reproducir álbum</string>
+    <string name="album_favorite">Favorito</string>
+    <string name="album_motion_artwork">MOTION ARTWORK</string>
+    <string name="album_motion_loading">Cargando Motion Artwork...</string>
+    <string name="album_motion_available">%1$d animaciones disponibles</string>
+    <string name="album_import_animation">Importar animación</string>
+    <string name="album_no_animations">Todavía no hay animaciones para este álbum.</string>
+    <string name="album_primary">PRINCIPAL</string>
+    <string name="album_make_primary">Hacer principal</string>
+    <string name="album_delete_animation">Eliminar animación</string>
+
+    <!-- Ajustes -->
+    <string name="settings_title">AJUSTES</string>
+    <string name="settings_subtitle">Tu espacio.</string>
+    <string name="settings_back">Volver a Ajustes</string>
+    <string name="settings_library_title">Librería y Organización</string>
+    <string name="settings_library_subtitle">Carpetas y contenido de tu biblioteca</string>
+    <string name="settings_playback_title">Reproducción</string>
+    <string name="settings_playback_subtitle">Letras y opciones del reproductor</string>
+    <string name="settings_appearance_title">Apariencia y Comportamiento</string>
+    <string name="settings_appearance_subtitle">Personaliza la experiencia</string>
+    <string name="settings_storage_title">Almacenamiento y Caché</string>
+    <string name="settings_storage_subtitle">Espacio y datos temporales</string>
+    <string name="settings_excluded_folders">Carpetas excluidas</string>
+    <string name="settings_folders_none">Ninguna</string>
+    <string name="settings_folder_count">%1$d carpetas</string>
+    <string name="settings_section_lyrics">LETRAS</string>
+    <string name="settings_online_lyrics_title">Letras en línea</string>
+    <string name="settings_online_lyrics_subtitle">Si la canción no trae letra, buscarla en internet (LRCLIB). Se envía el título, artista y duración.</string>
+    <string name="settings_mini_lyrics_title">Mini visualizador de letras</string>
+    <string name="settings_mini_lyrics_subtitle">Muestra la línea actual encima del título de la canción.</string>
+    <string name="settings_section_animations">ANIMACIONES</string>
+    <string name="settings_lyrics_animations_title">Animaciones de letras</string>
+    <string name="settings_lyrics_animations_subtitle">Activa las transiciones animadas al cambiar de línea.</string>
+    <string name="settings_reduce_motion_title">Reducir movimiento</string>
+    <string name="settings_reduce_motion_subtitle">Reduce los efectos y las transiciones para priorizar el rendimiento.</string>
+    <string name="settings_special_effects_title">Letras y más letras?!</string>
+    <string name="settings_special_effects_subtitle">Por que nunca es suficiente animación en mis letras. Activa los efectos especiales.</string>
+    <string name="settings_section_visual_effects">EFECTOS VISUALES</string>
+    <string name="settings_line_opacity_title">Opacidad de líneas</string>
+    <string name="settings_line_opacity_subtitle">Atenúa las líneas que están alejadas de la canción actual.</string>
+    <string name="settings_line_blur_title">Desenfoque de líneas</string>
+    <string name="settings_line_blur_subtitle">Aplica desenfoque progresivo a las líneas secundarias.</string>
+    <string name="settings_line_translation_title">Desplazamiento de líneas</string>
+    <string name="settings_line_translation_subtitle">Desplaza ligeramente la línea activa durante su transición.</string>
+    <string name="settings_line_scale_title">Escala de línea activa</string>
+    <string name="settings_line_scale_subtitle">Resalta la línea actual mediante un ligero aumento de tamaño.</string>
+    <string name="settings_word_glow_title">Glow por palabra</string>
+    <string name="settings_word_glow_subtitle">Resalta las palabras conforme se cantan.</string>
+    <string name="settings_color_palette_title">Paleta de colores</string>
+    <string name="settings_color_palette_subtitle">Cambia el color principal de la aplicación</string>
+    <string name="settings_miniplayer_effects_title">Miniplayer Efects</string>
+    <string name="settings_miniplayer_effects_current">Efecto actual: %1$s</string>
+    <string name="effect_none">Ninguno</string>
+    <string name="effect_wave">Wave</string>
+    <string name="effect_glow_wave">Glow Wave</string>
+    <string name="effect_particle_wave">Particle Wave</string>
+    <string name="effect_rain">Rain</string>
+    <string name="settings_storage_used">Espacio utilizado</string>
+    <string name="settings_storage_bar_description">La barra representa el almacenamiento total del dispositivo. El espacio restante aparece en gris.</string>
+    <string name="settings_storage_total">Total: %1$s</string>
+    <string name="settings_storage_library">Biblioteca de música</string>
+    <string name="settings_storage_cache">Caché de la aplicación</string>
+    <string name="settings_storage_rest">Resto del almacenamiento</string>
+
+    <!-- Paleta de colores -->
+    <string name="color_red">Rojo</string>
+    <string name="color_orange">Naranja</string>
+    <string name="color_yellow">Amarillo</string>
+    <string name="color_green">Verde</string>
+    <string name="color_blue">Azul</string>
+    <string name="color_indigo">Índigo</string>
+    <string name="color_violet">Violeta</string>
+    <string name="color_pink">Rosa</string>
+    <string name="accent_palette_title">Paleta de colores</string>
+    <string name="accent_choose_secondary">Elige el color secundario de Nocturne</string>
+    <string name="accent_choose_primary">Elige el color principal de Nocturne</string>
+    <string name="accent_presets">COLORES PREESTABLECIDOS</string>
+
+    <!-- Reproductor -->
+    <string name="player_now_playing">NOW PLAYING</string>
+    <string name="player_go_to_artist">Ir a artista</string>
+    <string name="player_go_to_album">Ir a álbum</string>
+    <string name="player_song_info">Información de la canción</string>
+    <string name="player_source">Fuente</string>
+    <string name="player_offset">Offset</string>
+    <string name="player_back_to_cover">Volver a la portada</string>
+    <string name="player_favorite">Favorita</string>
+    <string name="player_lyrics_fullscreen">Letras a pantalla completa</string>
+    <string name="player_lyrics">Letra</string>
+    <string name="player_previous">Anterior</string>
+    <string name="player_next">Siguiente</string>
+    <string name="player_shuffle">Aleatorio</string>
+    <string name="player_volume">Volumen</string>
+    <string name="player_video">Video</string>
+    <string name="player_repeat">Repetir</string>
+    <string name="player_play">Play</string>
+    <string name="player_pause">Pause</string>
+    <string name="queue_title">Cola de reproducción</string>
+    <string name="queue_count">%1$d en la cola</string>
+    <string name="queue_count_random">%1$d en la cola · aleatorio</string>
+    <string name="queue_playing_now">REPRODUCIENDO AHORA</string>
+    <string name="queue_up_next">A CONTINUACIÓN</string>
+    <string name="queue_up_next_count">A CONTINUACIÓN · %1$d</string>
+    <string name="queue_empty">No hay más canciones en la cola.</string>
+    <string name="queue_swipe_hint">Desliza a la izquierda para quitar, o a la derecha para reproducir después de la actual.</string>
+    <string name="queue_swipe_hint_random">Desliza a la izquierda para quitar. Con el modo aleatorio no se puede reordenar.</string>
+    <string name="queue_playing">Reproduciendo</string>
+    <string name="audio_quality_title">Calidad de audio</string>
+
+    <!-- Calidad de audio -->
+    <string name="audio_volume_system">Volumen del sistema: %1$d/%2$d</string>
+    <string name="audio_unavailable">No disponible</string>
+    <string name="audio_device_usb">Dispositivo USB</string>
+    <string name="audio_device_bluetooth">Bluetooth</string>
+    <string name="audio_device_wired">Auriculares con cable</string>
+    <string name="audio_device_hdmi">HDMI</string>
+    <string name="audio_device_speaker">Altavoz del teléfono</string>
+    <string name="audio_device_other">Salida de audio</string>
+    <string name="audio_device_with_product">%1$s (%2$s)</string>
+    <string name="audio_channels_mono">Mono</string>
+    <string name="audio_channels_stereo">Estéreo</string>
+    <string name="audio_channels_count">%1$d canales</string>
+    <string name="audio_format">Formato</string>
+    <string name="audio_lossless">Sin pérdida</string>
+    <string name="audio_lossy">Con pérdida</string>
+    <string name="audio_category">Categoría</string>
+    <string name="audio_sample_rate">Frecuencia de muestreo</string>
+    <string name="audio_bit_depth">Profundidad de bits</string>
+    <string name="audio_channels">Canales</string>
+    <string name="audio_bitrate">Tasa de bits</string>
+    <string name="audio_file_size">Tamaño del archivo</string>
+    <string name="audio_quality_row">Calidad</string>
+    <string name="audio_device">Dispositivo</string>
+    <string name="audio_system_rate">Frecuencia del sistema</string>
+    <string name="audio_source_section">Fuente</string>
+    <string name="audio_output_section">Salida</string>
+    <string name="audio_quality_note">Android puede ajustar la frecuencia y la profundidad de bits al reproducir, según el dispositivo de salida. Estos datos describen el archivo original.</string>
+    <string name="audio_khz_value">%1$s kHz</string>
+    <string name="audio_bit_value">%1$d bit</string>
+    <string name="audio_kbps_value">%1$d kbps</string>
+    <string name="audio_format_value">%1$s · %2$s</string>
+
+    <!-- Letras -->
+    <string name="lyrics_searching">Buscando la letra...</string>
+    <string name="lyrics_not_stored">Esta canción no trae letra guardada. Activa «Letras en línea» en Ajustes para buscarla en internet.</string>
+    <string name="lyrics_not_found">No encontramos la letra de esta canción.</string>
+    <string name="lyrics_source">Letra: %1$s</string>
+    <string name="lyrics_source_file">Archivo</string>
+
+    <!-- Favoritos y canciones -->
+    <string name="favorite_remove">Quitar de favoritos</string>
+    <string name="favorite_add">Agregar a favoritos</string>
+
+    <!-- Carpetas excluidas -->
+    <string name="excluded_pick_folder_warning">Elige una carpeta, no el almacenamiento completo.</string>
+    <string name="excluded_title">Carpetas excluidas</string>
+    <string name="excluded_description">Las canciones de estas carpetas no aparecerán en tu biblioteca.</string>
+    <string name="excluded_add_folder">Agregar carpeta</string>
+    <string name="excluded_empty">No hay carpetas excluidas.</string>
+    <string name="excluded_remove_folder">Quitar carpeta</string>
+
+    <!-- Offset de vídeo -->
+    <string name="video_offset_title">Offset del video</string>
+    <string name="video_offset_description">Ajusta el video respecto al audio, en segundos.</string>
+    <string name="video_offset_increase">Aumentar offset</string>
+    <string name="video_offset_decrease">Reducir offset</string>
+    <string name="video_offset_reset">Reiniciar</string>
+    <string name="video_offset_apply">Aplicar</string>
+    <string name="video_play_error">No se pudo reproducir el vídeo.</string>
+
+    <!-- Motion Artwork -->
+    <string name="motion_import_result">Se importaron %1$d archivos y %2$d no pudieron importarse.</string>
+    <string name="motion_import_error">No se pudieron importar las animaciones.</string>
+
+    <!-- Metadatos y textos de datos -->
+    <string name="unknown_title">Título desconocido</string>
+    <string name="unknown_artist">Artista desconocido</string>
+    <string name="unknown_album">Álbum desconocido</string>
+    <string name="info_unavailable">No disponible</string>
+    <string name="info_various_formats">Varios formatos</string>
+    <string name="info_mixed">Mixta</string>
+    <string name="info_partial">Parcial</string>
+    <string name="quality_lossy">Con pérdida</string>
+    <string name="instrumental_lyrics">♪ Instrumental ♪</string>
+    <string name="audio_quality_hires_lossless">Hi-Res Lossless</string>
+    <string name="audio_quality_lossless">Lossless</string>
+
+    <!-- Errores de Motion Artwork y HLS -->
+    <string name="motion_error_file_missing">El archivo no existe o está vacío</string>
+    <string name="motion_error_format_invalid">Formato de Motion Artwork no compatible o inválido</string>
+    <string name="motion_error_gif_no_animation">El GIF no contiene una animación</string>
+    <string name="motion_error_gif_invalid">El GIF está dañado o no es válido</string>
+    <string name="motion_error_gif_duration">No se pudo identificar la duración de la animación</string>
+    <string name="motion_error_gif_dimensions">El GIF tiene dimensiones inválidas</string>
+    <string name="motion_error_video_no_track">El video no contiene una pista de imagen válida</string>
+    <string name="motion_error_video_duration">El video no tiene una duración válida</string>
+    <string name="motion_error_video_frame">No se pudo decodificar el primer fotograma del video</string>
+    <string name="motion_error_video_invalid">El video no es válido o no se puede decodificar</string>
+    <string name="motion_error_format_unsupported">Formato de Motion Artwork no compatible: %1$s</string>
+    <string name="motion_error_artwork_dir">No se pudo crear la carpeta de Motion Artwork</string>
+    <string name="motion_error_open_file">No se pudo abrir el archivo seleccionado</string>
+    <string name="motion_error_file_empty">El archivo importado está vacío</string>
+    <string name="motion_error_path">La ruta no pertenece al almacenamiento de Motion Artwork</string>
+    <string name="motion_error_artist_empty">El artista del álbum no puede estar vacío</string>
+    <string name="motion_error_album_empty">El título del álbum no puede estar vacío</string>
+    <string name="motion_error_format_unsupported_short">Formato de Motion Artwork no compatible</string>
+    <string name="motion_error_format_mismatch">El contenido del archivo no coincide con el formato seleccionado</string>
+    <string name="hls_error_empty_url">La URL de la playlist HLS está vacía</string>
+    <string name="hls_error_no_variants">Debes seleccionar al menos una variante HLS</string>
+    <string name="hls_error_cache_dir">No se pudo crear el directorio de caché HLS</string>
+    <string name="hls_error_artwork_dir">No se pudo crear el directorio de Motion Artwork</string>
+    <string name="hls_error_index_update">No se pudo actualizar el índice de caché HLS</string>
+    <string name="hls_error_index_save">No se pudo guardar el índice de caché HLS</string>
+    <string name="hls_error_http">Error HTTP al consultar HLS: %1$d</string>
+    <string name="hls_error_master_missing">La URL no contiene una playlist maestra HLS</string>
+    <string name="hls_error_cover_dimensions">Las dimensiones de la portada no son válidas</string>
+</resources>

@@ -1,5 +1,7 @@
-
 package com.nocturne.player.ui.components
+
+import androidx.compose.ui.res.stringResource
+import com.nocturne.player.R
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -25,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -50,28 +53,36 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.ui.draw.blur
 import com.nocturne.player.lyrics.animation.LyricsAnimationMode
 import com.nocturne.player.lyrics.animation.LyricsAnimationSettings
 import com.nocturne.player.lyrics.animation.LyricsAnimationResolver
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.ClipOp
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.ClipOp
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.animation.core.LinearEasing
+import kotlin.math.PI
+import kotlin.math.sin
 
 @Composable
 fun LyricsOverlay(
     state: LyricsUiState,
     positionMs: () -> Long,
+    isPlaying: Boolean,
     onSeek: (Long) -> Unit,
     onRetry: () -> Unit,
+    seekRevision: Int,
     onDismiss: () -> Unit,
     activeLineOffsetFraction: Float = 0.5f,
     topExtensionPx: Int = 0,
@@ -92,7 +103,7 @@ fun LyricsOverlay(
                     Spacer(modifier = Modifier.height(14.dp))
 
                     Text(
-                        text = "Buscando la letra...",
+                        text = stringResource(R.string.lyrics_searching),
                         color = TextSecondary,
                         fontSize = 14.sp
                     )
@@ -110,11 +121,9 @@ fun LyricsOverlay(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         text = if (state.onlineDisabled) {
-                            "Esta canción no trae letra guardada. Activa " +
-                                "«Letras en línea» en Ajustes para buscarla " +
-                                "en internet."
+                            stringResource(R.string.lyrics_not_stored)
                         } else {
-                            "No encontramos la letra de esta canción."
+                            stringResource(R.string.lyrics_not_found)
                         },
                         color = TextSecondary,
                         fontSize = 15.sp,
@@ -123,7 +132,7 @@ fun LyricsOverlay(
 
                     if (!state.onlineDisabled) {
                         TextButton(onClick = onRetry) {
-                            Text(text = "Reintentar", color = Accent)
+                            Text(text = stringResource(R.string.action_retry), color = Accent)
                         }
                     }
                 }
@@ -144,6 +153,8 @@ fun LyricsOverlay(
                     topExtensionPx = topExtensionPx,
                     lyrics = lyrics,
                     positionMs = positionMs,
+                    isPlaying = isPlaying,
+                    seekRevision = seekRevision,
                     onSeek = onSeek,
                     lyricsAnimationSettings = lyricsAnimationSettings,
                     animationMode = animationMode,
@@ -176,7 +187,9 @@ private fun lyricVoiceKey(voiceId: String?): String =
 private fun SyncedLyricsOverlay(
     lyrics: Lyrics,
     positionMs: () -> Long,
+    isPlaying: Boolean,
     onSeek: (Long) -> Unit,
+    seekRevision: Int,
     activeLineOffsetFraction: Float,
     topExtensionPx: Int,
     lyricsAnimationSettings: LyricsAnimationSettings,
@@ -192,9 +205,60 @@ private fun SyncedLyricsOverlay(
         mode = animationMode
         )
     }
-    
+
     val currentPosition by remember(lines) {
         derivedStateOf { positionMs() }
+    }
+
+    var visualPositionMs by remember {
+        mutableStateOf(positionMs())
+    }
+
+    LaunchedEffect(isPlaying, lines, seekRevision) {
+        if (!isPlaying) {
+            snapshotFlow { positionMs() }.collect { position ->
+                visualPositionMs = position
+            }
+        } else {
+
+            var observedPosition = positionMs()
+            var anchorPosition = observedPosition
+            var anchorFrameNanos: Long? = null
+
+            while (true) {
+                val frameNanos = withFrameNanos { it }
+                val latestPosition = positionMs()
+
+                val startFrame = anchorFrameNanos
+                    ?: frameNanos.also {
+                        anchorFrameNanos = it
+                    }
+
+                val elapsedMs = (frameNanos - startFrame) / 1_000_000L
+                val predictedPosition = anchorPosition + elapsedMs
+
+                if (latestPosition != observedPosition) {
+                    observedPosition = latestPosition
+
+                    val error = latestPosition - predictedPosition
+
+                anchorPosition = maxOf(
+                    visualPositionMs,
+                    predictedPosition + error / 4L
+                )
+
+                    anchorFrameNanos = frameNanos
+                }
+
+                val correctedPosition = anchorPosition +
+                    ((frameNanos - (anchorFrameNanos ?: frameNanos)) / 1_000_000L)
+
+                visualPositionMs = maxOf(
+                    visualPositionMs,
+                    correctedPosition
+                )
+            }
+        }
     }
 
 val lineEndTimes = remember(lines) {
@@ -388,7 +452,7 @@ LaunchedEffect(activeDisplayIndex) {
         state = listState,
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(vertical = 150.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp)
+        verticalArrangement = Arrangement.spacedBy(30.dp)
     ) {
         itemsIndexed(
             items = visibleOrder,
@@ -506,7 +570,7 @@ val distanceAlpha by animateFloatAsState(
                 label = "lyricLineColor_$index"
             )
 
-            val fontSize = if (isBcv) 20.sp else 26.sp
+            val fontSize = if (isBcv) 22.sp else 28.sp
 
             Box(
                 modifier = Modifier
@@ -515,8 +579,14 @@ val distanceAlpha by animateFloatAsState(
                     .graphicsLayer {
                         alpha = bcvAlpha * distanceAlpha
                         translationY = translation
-                        scaleX = scale
+                        scaleX = 1f
                         scaleY = scale
+
+                        transformOrigin = when {
+                            isBcv -> TransformOrigin.Center
+                            line.voiceId == "v2" -> TransformOrigin(1f, 0.5f)
+                            else -> TransformOrigin(0f, 0.5f)
+                        }
                     }
                     .blur(blurRadius.dp),
                 contentAlignment = alignment
@@ -529,23 +599,29 @@ val distanceAlpha by animateFloatAsState(
                 if ((isActive || isFocusedLine || isWaitingLine) && hasSegments) {
                 SegmentedLyricText(
                     line = line,
-                    positionMs = currentPosition,
+                    positionMs = visualPositionMs,
                     fontSize = fontSize,
                     textAlign = textAlign,
                     glowEnabled = animationProfile.wordGlowEnabled,
                     nextSegmentStartMs = nextSegmentStartByLine[index],
+                    isForegroundActive = isForegroundActive,
                     onClick = { onSeek(line.timeMs) }
                 )
                 } else {
                     Text(
                         text = line.text.ifBlank { "♪" },
                         color = lineColor,
-                        fontSize = fontSize,
-                        fontWeight = if (isActive) {
-                            FontWeight.Bold
-                        } else {
-                            FontWeight.Medium
-                        },
+                        style = androidx.compose.ui.text.TextStyle(
+                            fontSize = fontSize,
+                            lineHeight = fontSize * 1.4f,
+                            fontWeight = if (hasSegments) {
+                                FontWeight.ExtraBold
+                            } else if (isActive) {
+                                FontWeight.Bold
+                            } else {
+                                FontWeight.Medium
+                            }
+                        ),
                         textAlign = textAlign,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -558,7 +634,7 @@ val distanceAlpha by animateFloatAsState(
 
         item {
             Text(
-                text = "Letra: ${lyrics.source}",
+                text = stringResource(R.string.lyrics_source, lyrics.source),
                 color = TextSecondary,
                 fontSize = 11.sp,
                 modifier = Modifier
@@ -571,7 +647,6 @@ val distanceAlpha by animateFloatAsState(
 }
 
 
-
 @Composable
 private fun SegmentedLyricText(
     line: LyricLine,
@@ -580,53 +655,40 @@ private fun SegmentedLyricText(
     textAlign: TextAlign,
     glowEnabled: Boolean,
     nextSegmentStartMs: Long?,
+    isForegroundActive: Boolean,
     onClick: () -> Unit
 ) {
     val segments = remember(line.segments) {
         line.segments.sortedBy { it.startMs }
     }
 
-    val textMeasurer = rememberTextMeasurer()
-    val density = LocalDensity.current
+    val animatedPositionMs = positionMs.toFloat()
 
-    var textLayoutResult by remember {
-        mutableStateOf<TextLayoutResult?>(null)
-    }
-
-    val animatedPositionMs by animateFloatAsState(
-        targetValue = positionMs.toFloat(),
-        animationSpec = tween(durationMillis = 90),
-        label = "lyric_animation_position"
-    )
-
-    // Localiza cada segmento dentro del texto original.
     val segmentRanges = remember(line.text, segments) {
         val ranges = mutableListOf<Triple<Int, Int, Int>>()
         var cursor = 0
 
         segments.forEachIndexed { index, segment ->
-            val start = line.text.indexOf(
-                segment.text,
-                startIndex = cursor
-            )
+            val visibleText = segment.text.trim()
 
-            if (start >= 0 && segment.text.isNotEmpty()) {
-                val end = start + segment.text.length
+            if (visibleText.isNotEmpty()) {
+                val start = line.text.indexOf(
+                    visibleText,
+                    startIndex = cursor
+                )
 
-                ranges.add(Triple(index, start, end))
-                cursor = end
+                if (start >= 0) {
+                    val end = start + visibleText.length
+                    ranges.add(Triple(index, start, end))
+                    cursor = end
+                }
             }
         }
-
         ranges
     }
 
     val activeSegmentIndex = segments.indexOfLast {
-        positionMs >= it.startMs
-    }
-
-    val activeRange = segmentRanges.firstOrNull {
-        it.first == activeSegmentIndex
+        animatedPositionMs >= it.startMs.toFloat()
     }
 
     val activeSegment = segments.getOrNull(activeSegmentIndex)
@@ -644,52 +706,76 @@ private fun SegmentedLyricText(
         if (
             endMs != null &&
             endMs > segment.startMs &&
-            animatedPositionMs >= segment.startMs
+            animatedPositionMs >= segment.startMs.toFloat()
         ) {
             (
-                (animatedPositionMs - segment.startMs) /
+                (animatedPositionMs - segment.startMs.toFloat()) /
                     (endMs - segment.startMs).toFloat()
             ).coerceIn(0f, 1f)
         } else {
-            if (animatedPositionMs >= segment.startMs) 1f else 0f
+            if (animatedPositionMs >= segment.startMs.toFloat()) {
+                1f
+            } else {
+                0f
+            }
         }
     } ?: 0f
 
-    val effectIntensity = if (
-        activeSegment != null &&
-        (
-            nextStartMs == null ||
-                animatedPositionMs < nextStartMs.toFloat()
-        )
-    ) {
-        activeProgress
-    } else {
-        0f
+    val glowBlurPx = with(LocalDensity.current) {
+        7.dp.toPx()
     }
 
-    val annotatedText = remember(
+    var textLayoutResult by remember {
+        mutableStateOf<TextLayoutResult?>(null)
+    }
+
+    val lyricText = remember(
         line.text,
         segments,
         segmentRanges,
-        positionMs
+        animatedPositionMs,
+        activeSegmentIndex,
+        activeProgress,
+        glowEnabled,
+        glowBlurPx
     ) {
         buildAnnotatedString {
             append(line.text)
 
             segmentRanges.forEach { (index, start, end) ->
-                val revealed = positionMs >= segments[index].startMs
+                val segment = segments[index]
+
+                val revealed =
+                    animatedPositionMs >= segment.startMs.toFloat()
+
+                val isActive = index == activeSegmentIndex
+
+
+                val segmentAlpha = when {
+                    !revealed -> 0.42f
+                    isActive -> 0.42f + 0.58f * activeProgress
+                    else -> 1f
+                }
 
                 addStyle(
                     SpanStyle(
-                        color = if (revealed) {
-                            Color.White
+                        color = Color.White.copy(
+                            alpha = segmentAlpha * if (isForegroundActive) {
+                                1f
+                            } else {
+                                0.82f
+                            }
+                        ),
+                        shadow = if (glowEnabled && isActive && activeProgress > 0f) {
+                            Shadow(
+                                color = Color.White.copy(
+                                    alpha = 0.42f * activeProgress
+                                ),
+                                offset = Offset.Zero,
+                                blurRadius = glowBlurPx
+                            )
                         } else {
-                            Color.White.copy(alpha = 0.42f)
-                        },
-                        fontWeight = if (revealed) {
-                            FontWeight.Bold
-                        } else {
-                            FontWeight.Medium
+                            null
                         }
                     ),
                     start,
@@ -699,126 +785,128 @@ private fun SegmentedLyricText(
         }
     }
 
-    val activeTextRange = activeRange?.let { (_, start, end) ->
-        val originalText = line.text.substring(start, end)
-        val leadingSpaces = originalText.indexOfFirst {
-            !it.isWhitespace()
+Box(
+    modifier = Modifier
+        .fillMaxWidth()
+        .clickable(onClick = onClick)
+        .padding(vertical = 4.dp)
+) {
+    Text(
+        text = line.text,
+        color = Color.White.copy(alpha = 0.42f),
+        style = androidx.compose.ui.text.TextStyle(
+        fontSize = fontSize,
+        lineHeight = fontSize * 1.4f,
+        fontWeight = FontWeight.ExtraBold
+        ),
+        textAlign = textAlign,
+        modifier = Modifier.fillMaxWidth(),
+        onTextLayout = { layoutResult ->
+            textLayoutResult = layoutResult
         }
-
-        val trailingEnd = originalText.indexOfLast {
-            !it.isWhitespace()
-        }
-
-        if (leadingSpaces >= 0 && trailingEnd >= leadingSpaces) {
-            start + leadingSpaces to start + trailingEnd + 1
-        } else {
-            null
-        }
-    }
-
-    val activeLayout = remember(
-        activeTextRange,
-        line.text,
-        fontSize,
-        activeSegmentIndex
-    ) {
-        activeTextRange?.let { (start, end) ->
-            textMeasurer.measure(
-                text = androidx.compose.ui.text.AnnotatedString(
-                    line.text.substring(start, end)
-                ),
-                style = TextStyle(
-                    color = Color.White,
-                    fontSize = fontSize,
-                    fontWeight = FontWeight.Bold
-                ),
-                softWrap = false
-            )
-        }
-    }
-
-    val liftPx = with(density) { 5.dp.toPx() }
-    val glowRadiusPx = with(density) { 18.dp.toPx() }
+    )
 
     Text(
-        text = annotatedText,
-        color = Color.White.copy(alpha = 0.42f),
+        text = line.text,
+        color = Color.White,
+        style = androidx.compose.ui.text.TextStyle(
         fontSize = fontSize,
-        fontWeight = FontWeight.Medium,
+        lineHeight = fontSize * 1.4f,
+        fontWeight = FontWeight.ExtraBold
+        ),
         textAlign = textAlign,
-        onTextLayout = {
-            textLayoutResult = it
-        },
         modifier = Modifier
             .fillMaxWidth()
-            .drawWithContent {
-                val layout = textLayoutResult
-                val range = activeTextRange
+        .drawWithContent {
+            val layout = textLayoutResult
 
-                if (
-                    layout == null ||
-                    range == null ||
-                    activeLayout == null ||
-                    activeProgress <= 0f
-                ) {
-                    drawContent()
-                } else {
-                    val (start, end) = range
+            if (layout != null && activeSegmentIndex >= 0) {
+                val range = segmentRanges.getOrNull(activeSegmentIndex)
 
-                    val activePath = layout.getPathForRange(
-                        start,
-                        end
-                    )
+                if (range != null) {
+                    val (_, start, end) = range
+                    val activeLine = layout.getLineForOffset(start)
 
-                val contentDrawScope = this
+                    val revealPath = androidx.compose.ui.graphics.Path()
 
-                clipPath(
-                    path = activePath,
-                    clipOp = ClipOp.Difference
-                ) {
-                    contentDrawScope.drawContent()
-                }
+                    for (lineIndex in 0 until activeLine) {
+                        val previousLineStart = layout.getLineStart(lineIndex)
+                        val previousLineEnd = layout.getLineEnd(
+                            lineIndex,
+                            visibleEnd = true
+                        )
 
-                    // Recupera la posición original de la palabra.
-                    val bounds = layout.getBoundingBox(start)
+                        var previousGlyphTop = Float.POSITIVE_INFINITY
+                        var previousGlyphBottom = Float.NEGATIVE_INFINITY
 
-                    val activeBounds = activeLayout.getBoundingBox(0)
+                        for (offset in previousLineStart until previousLineEnd) {
+                            val glyphBounds = layout.getBoundingBox(offset)
 
-                    val originalLeft =
-                        bounds.left - activeBounds.left
-
-                    val originalTop =
-                        bounds.top - activeBounds.top
-
-                    val lift = liftPx * effectIntensity
-
-                    // Dibuja la palabra sin alterar el espacio de la línea.
-                    drawText(
-                        textLayoutResult = activeLayout,
-                        topLeft = Offset(
-                            x = originalLeft,
-                            y = originalTop - lift
-                        ),
-                        shadow = if (
-                            glowEnabled &&
-                            effectIntensity > 0.01f
-                        ) {
-                            Shadow(
-                                color = Color.White.copy(
-                                    alpha = 0.9f * effectIntensity
-                                ),
-                                offset = Offset.Zero,
-                                blurRadius = glowRadiusPx * effectIntensity
+                            previousGlyphTop = minOf(
+                                previousGlyphTop,
+                                glyphBounds.top
                             )
-                        } else {
-                            null
+
+                            previousGlyphBottom = maxOf(
+                                previousGlyphBottom,
+                                glyphBounds.bottom
+                            )
                         }
-                    )
+
+                        if (
+                            previousGlyphTop.isFinite() &&
+                            previousGlyphBottom.isFinite()
+                        ) {
+                            revealPath.addRect(
+                                Rect(
+                                    left = layout.getLineLeft(lineIndex),
+                                    top = previousGlyphTop,
+                                    right = layout.getLineRight(lineIndex),
+                                    bottom = previousGlyphBottom
+                                )
+                            )
+                        }
+                    }
+
+                    val startX = layout.getBoundingBox(start).left
+                    val endX = layout.getCursorRect(end).left
+
+                    val revealX = startX + (endX - startX) * activeProgress
+
+                    val lineLeft = layout.getLineLeft(activeLine)
+
+                    val lineStart = layout.getLineStart(activeLine)
+                    val lineEnd = layout.getLineEnd(activeLine, visibleEnd = true)
+
+                    var glyphTop = Float.POSITIVE_INFINITY
+                    var glyphBottom = Float.NEGATIVE_INFINITY
+
+                    for (offset in lineStart until lineEnd) {
+                        val glyphBounds = layout.getBoundingBox(offset)
+
+                        glyphTop = minOf(glyphTop, glyphBounds.top)
+                        glyphBottom = maxOf(glyphBottom, glyphBounds.bottom)
+                    }
+
+                    if (revealX > lineLeft) {
+                        revealPath.addRect(
+                            Rect(
+                                left = lineLeft,
+                                top = glyphTop,
+                                right = revealX,
+                                bottom = glyphBottom
+                            )
+                        )
+                    }
+
+                    clipPath(revealPath) {
+                        this@drawWithContent.drawContent()
+                    }
                 }
             }
-            .clickable(onClick = onClick)
-            .padding(vertical = 4.dp)
+        }
     )
+}
 }
 
 @Composable
@@ -837,7 +925,7 @@ private fun PlainLyricsOverlay(
         )
 
         Text(
-            text = "Letra: ${lyrics.source}",
+            text = stringResource(R.string.lyrics_source, lyrics.source),
             color = TextSecondary,
             fontSize = 11.sp,
             modifier = Modifier.padding(top = 24.dp)

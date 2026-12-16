@@ -14,9 +14,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nocturne.player.R
 import com.nocturne.player.data.ArtistInfo
 import com.nocturne.player.data.AudioTrack
 import com.nocturne.player.data.LibraryOrganizer
@@ -69,7 +71,6 @@ fun ArtistSongsScreen(
         modifier = modifier.fillMaxSize()
     ) {
 
-        // ENCABEZADO
 
         Row(
             modifier = Modifier
@@ -81,7 +82,7 @@ fun ArtistSongsScreen(
             IconButton(onClick = onBack) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Volver",
+                    contentDescription = stringResource(R.string.action_back),
                     tint = TextPrimary
                 )
             }
@@ -89,14 +90,13 @@ fun ArtistSongsScreen(
             Spacer(modifier = Modifier.weight(1f))
 
             Text(
-                text = "CANCIONES",
+                text = stringResource(R.string.songs_upper),
                 color = TextPrimary,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold
             )
         }
 
-        // ARTISTA
 
         Text(
             text = artist.name,
@@ -110,7 +110,6 @@ fun ArtistSongsScreen(
         )
 
 
-            // ORGANIZACIÓN
 
             Row(
                 modifier = Modifier
@@ -121,7 +120,7 @@ fun ArtistSongsScreen(
             ) {
 
                 Text(
-                    text = "ORGANIZAR",
+                    text = stringResource(R.string.organize_upper),
                     color = TextSecondary,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
@@ -137,9 +136,9 @@ fun ArtistSongsScreen(
                     ) {
                         Text(
                             text = when (sortMode) {
-                                SongSortMode.ALPHABETICAL -> "Alfabético"
-                                SongSortMode.LOCAL_TOP -> "Top 10 local"
-                                SongSortMode.WORLDWIDE_TOP -> "Top 10 worldwide"
+                                SongSortMode.ALPHABETICAL -> stringResource(R.string.sort_alphabetical)
+                                SongSortMode.LOCAL_TOP -> stringResource(R.string.sort_local_top)
+                                SongSortMode.WORLDWIDE_TOP -> stringResource(R.string.sort_worldwide_top)
                             },
                             color = TextPrimary,
                             fontSize = 12.sp
@@ -147,7 +146,7 @@ fun ArtistSongsScreen(
 
                         Icon(
                             imageVector = Icons.Default.KeyboardArrowDown,
-                            contentDescription = "Cambiar organización",
+                            contentDescription = stringResource(R.string.organize_change),
                             tint = TextSecondary
                         )
                     }
@@ -160,7 +159,7 @@ fun ArtistSongsScreen(
                     ) {
 
                         DropdownMenuItem(
-                            text = { Text("Alfabético") },
+                            text = { Text(stringResource(R.string.sort_alphabetical)) },
                             onClick = {
                                 sortMode = SongSortMode.ALPHABETICAL
                                 sortMenuExpanded = false
@@ -168,7 +167,7 @@ fun ArtistSongsScreen(
                         )
 
                         DropdownMenuItem(
-                            text = { Text("Top 10 local") },
+                            text = { Text(stringResource(R.string.sort_local_top)) },
                             onClick = {
                                 sortMode = SongSortMode.LOCAL_TOP
                                 sortMenuExpanded = false
@@ -176,7 +175,7 @@ fun ArtistSongsScreen(
                         )
 
                         DropdownMenuItem(
-                            text = { Text("Top 10 worldwide") },
+                            text = { Text(stringResource(R.string.sort_worldwide_top)) },
                             onClick = {
                                 sortMode = SongSortMode.WORLDWIDE_TOP
                                 sortMenuExpanded = false
@@ -189,7 +188,6 @@ fun ArtistSongsScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // LISTA COMPLETA
 
         if (artistTracks.isEmpty()) {
 
@@ -198,7 +196,7 @@ fun ArtistSongsScreen(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "No hay canciones disponibles.",
+                    text = stringResource(R.string.no_songs_available),
                     color = TextSecondary,
                     fontSize = 13.sp
                 )

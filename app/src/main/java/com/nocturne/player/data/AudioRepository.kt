@@ -86,7 +86,6 @@ class AudioRepository(
             }
         }
 
-    // TOP 15 de todos los tiempos
     suspend fun getTopAllTimeTracks(): List<RankedTrack> =
         withContext(Dispatchers.IO) {
 
@@ -97,7 +96,6 @@ class AudioRepository(
             )
         }
 
-    // TOP 15 del último día con actividad
     suspend fun getTopDailyTracks(): List<RankedTrack> =
         withContext(Dispatchers.IO) {
 
@@ -118,7 +116,6 @@ class AudioRepository(
             )
         }
 
-    // TOP 15 entre dos fechas
     suspend fun getTopTracksBetweenDates(
         startDate: String,
         endDate: String
@@ -133,7 +130,6 @@ class AudioRepository(
             )
         }
 
-    // Convierte una fecha del calendario a yyyy-MM-dd
     private fun formatCalendarDate(calendar: Calendar): String {
         return SimpleDateFormat(
             "yyyy-MM-dd",
@@ -141,7 +137,6 @@ class AudioRepository(
         ).format(calendar.time)
     }
 
-    // TOP 15 de la semana actual
     suspend fun getTopWeeklyTracks(): List<RankedTrack> =
         withContext(Dispatchers.IO) {
 
@@ -159,7 +154,6 @@ class AudioRepository(
             )
         }
 
-    // TOP 15 del mes actual
     suspend fun getTopMonthlyTracks(): List<RankedTrack> =
         withContext(Dispatchers.IO) {
 
@@ -174,7 +168,6 @@ class AudioRepository(
             )
         }
 
-    // TOP 15 del año actual
     suspend fun getTopYearlyTracks(): List<RankedTrack> =
         withContext(Dispatchers.IO) {
 
@@ -261,13 +254,11 @@ suspend fun registerPlay(trackId: Long) =
             Locale.ROOT
         ).format(Date(currentTime))
 
-        // Estadística histórica
         playStatsDao.registerPlay(
             trackId = trackId,
             playedAt = currentTime
         )
 
-        // Estadística diaria
         dailyPlayStatsDao.registerPlay(
             trackId = trackId,
             date = currentDate

@@ -18,8 +18,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nocturne.player.R
 import com.nocturne.player.ui.theme.Accent
 import com.nocturne.player.ui.theme.SurfaceDark
 import com.nocturne.player.ui.theme.TextSecondary
@@ -30,7 +32,12 @@ internal fun PlaybackTimeSection(
     counts: List<Int>,
     onPeriodChange: (Int) -> Unit
 ) {
-    val periods = listOf("DÍA", "SEMANA", "MES", "AÑO")
+    val periods = listOf(
+        stringResource(R.string.period_day),
+        stringResource(R.string.period_week),
+        stringResource(R.string.period_month),
+        stringResource(R.string.period_year)
+    )
     val labels = when (selectedPeriod) {
         0 -> List(24) { hour -> if (hour % 4 == 0) hour.toString().padStart(2, '0') else "" }
         1 -> listOf("L", "M", "X", "J", "V", "S", "D")
@@ -40,7 +47,7 @@ internal fun PlaybackTimeSection(
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
-            text = "TIEMPO DE REPRODUCCIÓN",
+            text = stringResource(R.string.playback_time_title),
             color = TextSecondary,
             fontSize = 11.sp,
             fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
@@ -124,7 +131,7 @@ internal fun PlaybackTimeSection(
                     .height(22.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Text("Aún no hay reproducciones registradas.", color = TextSecondary, fontSize = 11.sp)
+                Text(stringResource(R.string.home_no_plays), color = TextSecondary, fontSize = 11.sp)
             }
         }
         Spacer(modifier = Modifier.height(34.dp))

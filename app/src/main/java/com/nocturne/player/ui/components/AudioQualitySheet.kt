@@ -31,9 +31,11 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nocturne.player.R
 import com.nocturne.player.data.AudioQualityInfo
 import com.nocturne.player.data.formatKhz
 import com.nocturne.player.ui.theme.Accent
@@ -41,7 +43,6 @@ import com.nocturne.player.ui.theme.TextPrimary
 import com.nocturne.player.ui.theme.TextSecondary
 import java.util.Locale
 
-/** "Volumen del sistema: 6/15". */
 fun readVolumeText(context: Context): String {
     val audioManager = context.getSystemService(AudioManager::class.java)
         ?: return ""
@@ -49,7 +50,7 @@ fun readVolumeText(context: Context): String {
     val current = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
     val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
 
-    return "Volumen del sistema: $current/$max"
+    return context.getString(R.string.audio_volume_system, current, max)
 }
 
 private data class OutputInfo(
@@ -57,10 +58,9 @@ private data class OutputInfo(
     val systemSampleRate: Int?
 )
 
-// Elige el dispositivo de salida más "externo" que esté conectado.
 private fun readOutputInfo(context: Context): OutputInfo {
     val audioManager = context.getSystemService(AudioManager::class.java)
-        ?: return OutputInfo("No disponible", null)
+        ?: return OutputInfo(context.getString(R.string.audio_unavailable), null)
 
     fun priority(type: Int): Int = when (type) {
         AudioDeviceInfo.TYPE_USB_DEVICE,
@@ -84,30 +84,33 @@ private fun readOutputInfo(context: Context): OutputInfo {
 
     val typeName = when (device?.type) {
         AudioDeviceInfo.TYPE_USB_DEVICE,
-        AudioDeviceInfo.TYPE_USB_HEADSET -> "Dispositivo USB"
+        AudioDeviceInfo.TYPE_USB_HEADSET -> context.getString(R.string.audio_device_usb)
 
-        AudioDeviceInfo.TYPE_BLUETOOTH_A2DP -> "Bluetooth"
+        AudioDeviceInfo.TYPE_BLUETOOTH_A2DP -> context.getString(R.string.audio_device_bluetooth)
 
         AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
-        AudioDeviceInfo.TYPE_WIRED_HEADSET -> "Auriculares con cable"
+        AudioDeviceInfo.TYPE_WIRED_HEADSET -> context.getString(R.string.audio_device_wired)
 
-        AudioDeviceInfo.TYPE_HDMI -> "HDMI"
+        AudioDeviceInfo.TYPE_HDMI -> context.getString(R.string.audio_device_hdmi)
 
-        AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> "Altavoz del teléfono"
+        AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> context.getString(R.string.audio_device_speaker)
 
-        null -> "No disponible"
+        null -> context.getString(R.string.audio_unavailable)
 
-        else -> "Salida de audio"
+        else -> context.getString(R.string.audio_device_other)
     }
 
-    // El nombre del producto solo aporta algo en dispositivos externos.
     val product = device
         ?.takeIf { it.type != AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
         ?.productName
         ?.toString()
         ?.takeIf { it.isNotBlank() }
 
-    val name = if (product != null) "$typeName ($product)" else typeName
+    val name = if (product != null) {
+        context.getString(R.string.audio_device_with_product, typeName, product)
+    } else {
+        typeName
+    }
 
     val sampleRate = audioManager
         .getProperty(AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE)
@@ -126,16 +129,13 @@ private fun formatSize(bytes: Long): String {
     }
 }
 
+@Composable
 private fun channelsText(count: Int): String = when (count) {
-    1 -> "Mono"
-    2 -> "Estéreo"
-    else -> "$count canales"
+    1 -> stringResource(R.string.audio_channels_mono)
+    2 -> stringResource(R.string.audio_channels_stereo)
+    else -> stringResource(R.string.audio_channels_count, count)
 }
 
-/**
- * Contenido de la hoja de calidad: datos reales del archivo y de la salida
- * de audio del teléfono.
- */
 @Composable
 fun AudioQualityDetails(
     info: AudioQualityInfo?,
@@ -147,29 +147,52 @@ fun AudioQualityDetails(
 
     val sourceRows = buildList {
         if (info != null) {
-            add(
-                "Formato" to "${info.codec} · " +
-                    if (info.lossless) "Sin pérdida" else "Con pérdida"
-            )
-            add("Categoría" to info.categoryLabel)
-            info.sampleRateHz?.let {
-                add("Frecuencia de muestreo" to "${formatKhz(it)} kHz")
+            val losslessLabel = if (info.lossless) {
+                stringResource(R.string.audio_lossless)
+            } else {
+                stringResource(R.string.audio_lossy)
             }
-            info.bitDepth?.let { add("Profundidad de bits" to "$it bit") }
-            info.channels?.let { add("Canales" to channelsText(it)) }
-            info.bitrateKbps?.let { add("Tasa de bits" to "$it kbps") }
+            add(
+                stringResource(R.string.audio_format) to
+                    stringResource(R.string.audio_format_value, info.codec, losslessLabel)
+            )
+            add(stringResource(R.string.audio_category) to info.categoryLabel(context))
+            info.sampleRateHz?.let {
+                add(
+                    stringResource(R.string.audio_sample_rate) to
+                        stringResource(R.string.audio_khz_value, formatKhz(it))
+                )
+            }
+            info.bitDepth?.let {
+                add(
+                    stringResource(R.string.audio_bit_depth) to
+                        stringResource(R.string.audio_bit_value, it)
+                )
+            }
+            info.channels?.let {
+                add(stringResource(R.string.audio_channels) to channelsText(it))
+            }
+            info.bitrateKbps?.let {
+                add(
+                    stringResource(R.string.audio_bitrate) to
+                        stringResource(R.string.audio_kbps_value, it)
+                )
+            }
             info.fileSizeBytes?.let {
-                add("Tamaño del archivo" to formatSize(it))
+                add(stringResource(R.string.audio_file_size) to formatSize(it))
             }
         } else if (fallbackLabel != null) {
-            add("Calidad" to fallbackLabel)
+            add(stringResource(R.string.audio_quality_row) to fallbackLabel)
         }
     }
 
     val outputRows = buildList {
-        add("Dispositivo" to output.deviceName)
+        add(stringResource(R.string.audio_device) to output.deviceName)
         output.systemSampleRate?.let {
-            add("Frecuencia del sistema" to "${formatKhz(it)} kHz")
+            add(
+                stringResource(R.string.audio_system_rate) to
+                    stringResource(R.string.audio_khz_value, formatKhz(it))
+            )
         }
     }
 
@@ -182,22 +205,20 @@ fun AudioQualityDetails(
 
         QualitySection(
             icon = Icons.Filled.MusicNote,
-            title = "Fuente",
+            title = stringResource(R.string.audio_source_section),
             rows = sourceRows,
             isLast = false
         )
 
         QualitySection(
             icon = Icons.Filled.VolumeUp,
-            title = "Salida",
+            title = stringResource(R.string.audio_output_section),
             rows = outputRows,
             isLast = true
         )
 
         Text(
-            text = "Android puede ajustar la frecuencia y la profundidad de bits " +
-                "al reproducir, según el dispositivo de salida. Estos datos " +
-                "describen el archivo original.",
+            text = stringResource(R.string.audio_quality_note),
             color = TextSecondary,
             fontSize = 12.sp,
             modifier = Modifier.padding(top = 4.dp, bottom = 28.dp)
@@ -215,7 +236,6 @@ private fun QualitySection(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            // Línea que une una sección con la siguiente.
             .drawBehind {
                 if (!isLast) {
                     drawLine(

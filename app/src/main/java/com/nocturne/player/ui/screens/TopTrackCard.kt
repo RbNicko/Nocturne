@@ -15,11 +15,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nocturne.player.R
 import com.nocturne.player.data.RankedTrack
 import com.nocturne.player.ui.components.AlbumArt
 import com.nocturne.player.ui.components.UnderwaterArtworkMask
@@ -104,7 +106,7 @@ internal fun TopTrackCard(
             Spacer(modifier = Modifier.height(12.dp))
 
             Text(
-                text = "${rankedTrack.playCount} reproducciones",
+                text = stringResource(R.string.top_track_plays, rankedTrack.playCount),
                 color = Accent,
                 fontSize = 9.sp
             )
