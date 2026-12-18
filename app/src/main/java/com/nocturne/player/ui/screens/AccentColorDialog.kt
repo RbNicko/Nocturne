@@ -4,6 +4,7 @@ import android.graphics.Color as AndroidColor
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -16,12 +17,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -40,15 +46,25 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.nocturne.player.R
+import com.nocturne.player.ui.theme.Accent
 import com.nocturne.player.ui.theme.TextPrimary
 import com.nocturne.player.ui.theme.TextSecondary
+import com.nocturne.player.ui.theme.isPixelSkin
+import com.nocturne.player.ui.theme.skinCircleShape
+import com.nocturne.player.ui.theme.skinIcon
+import com.nocturne.player.ui.theme.skinPanel
+import com.nocturne.player.ui.theme.skinShape
+import com.nocturne.player.ui.theme.skinSoftFill
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.min
@@ -71,11 +87,14 @@ private val accentPresets = listOf(
 internal fun AccentColorDialog(
     initialPrimaryColorArgb: Int,
     initialSecondaryColorArgb: Int,
+    useCoverPalette: Boolean,
     onDismiss: () -> Unit,
+    onUseCoverPaletteChange: (Boolean) -> Unit,
     onPrimaryConfirm: (Int) -> Unit,
     onSecondaryConfirm: (Int) -> Unit
 ) {
     var editingSecondary by remember { mutableStateOf(false) }
+    var coverPaletteSelected by remember { mutableStateOf(useCoverPalette) }
     var draftColor by remember {
         mutableIntStateOf(initialPrimaryColorArgb)
     }
@@ -88,8 +107,9 @@ internal fun AccentColorDialog(
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp),
-            shape = RoundedCornerShape(26.dp),
+                .padding(horizontal = 24.dp)
+                .skinPanel(skinShape(26.dp)),
+            shape = skinShape(26.dp),
             color = Color(0xF516151B),
             tonalElevation = 8.dp
         ) {
@@ -101,7 +121,8 @@ internal fun AccentColorDialog(
                     text = stringResource(R.string.accent_palette_title),
                     color = TextPrimary,
                     fontSize = 20.sp,
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    textAlign = if (isPixelSkin) TextAlign.Center else null
                 )
                 Spacer(modifier = Modifier.height(5.dp))
                 Text(
@@ -111,13 +132,24 @@ internal fun AccentColorDialog(
                         stringResource(R.string.accent_choose_primary)
                     },
                     color = TextSecondary,
-                    fontSize = 13.sp
+                    fontSize = 13.sp,
+                    textAlign = if (isPixelSkin) TextAlign.Center else null
                 )
-                Spacer(modifier = Modifier.height(18.dp))
+                Spacer(modifier = Modifier.height(16.dp))
+
+                CoverPaletteOption(
+                    selected = coverPaletteSelected,
+                    onToggle = { coverPaletteSelected = !coverPaletteSelected }
+                )
+
+                Spacer(modifier = Modifier.height(16.dp))
 
                 HueColorWheel(
                     selectedColor = draftComposeColor,
-                    onColorSelected = { draftColor = it }
+                    onColorSelected = {
+                        draftColor = it
+                        coverPaletteSelected = false
+                    }
                 )
 
                 Spacer(modifier = Modifier.height(18.dp))
@@ -126,7 +158,7 @@ internal fun AccentColorDialog(
                     modifier = Modifier.fillMaxWidth(),
                     color = TextSecondary,
                     fontSize = 10.sp,
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                    fontWeight = FontWeight.Bold,
                     letterSpacing = 1.4.sp
                 )
                 Spacer(modifier = Modifier.height(10.dp))
@@ -139,16 +171,22 @@ internal fun AccentColorDialog(
                         PresetSwatch(
                             name = stringResource(preset.nameRes),
                             color = Color(preset.argb),
-                            selected = draftColor == preset.argb,
-                            onClick = { draftColor = preset.argb }
+                            selected = !coverPaletteSelected && draftColor == preset.argb,
+                            onClick = {
+                                draftColor = preset.argb
+                                coverPaletteSelected = false
+                            }
                         )
                     }
                     item {
                         PresetSwatch(
                             name = "Nocturne",
                             color = Color(0xFFB69CFF),
-                            selected = draftColor == 0xFFB69CFF.toInt(),
-                            onClick = { draftColor = 0xFFB69CFF.toInt() }
+                            selected = !coverPaletteSelected && draftColor == 0xFFB69CFF.toInt(),
+                            onClick = {
+                                draftColor = 0xFFB69CFF.toInt()
+                                coverPaletteSelected = false
+                            }
                         )
                     }
                 }
@@ -168,16 +206,21 @@ internal fun AccentColorDialog(
                     Button(
                         modifier = Modifier.weight(1f),
                         onClick = {
-                            if (editingSecondary) {
+                            if (coverPaletteSelected) {
+                                onUseCoverPaletteChange(true)
+                                onDismiss()
+                            } else if (editingSecondary) {
                                 onSecondaryConfirm(draftColor)
                             } else {
+                                onUseCoverPaletteChange(false)
                                 onPrimaryConfirm(draftColor)
                                 draftColor = initialSecondaryColorArgb
                                 editingSecondary = true
                             }
                         },
+                        shape = if (isPixelSkin) skinShape(12.dp) else ButtonDefaults.shape,
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = draftComposeColor,
+                            containerColor = if (coverPaletteSelected) Accent else draftComposeColor,
                             contentColor = Color.White
                         )
                     ) {
@@ -185,6 +228,64 @@ internal fun AccentColorDialog(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun CoverPaletteOption(
+    selected: Boolean,
+    onToggle: () -> Unit
+) {
+    val accent = Accent
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(skinShape(16.dp))
+            .background(skinSoftFill)
+            .skinPanel(skinShape(16.dp))
+            .toggleable(
+                value = selected,
+                role = Role.Checkbox,
+                onValueChange = { onToggle() }
+            )
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(24.dp)
+                .clip(skinCircleShape())
+                .background(if (selected) accent else Color.Transparent)
+                .border(
+                    width = 1.5.dp,
+                    color = if (selected) accent else TextSecondary,
+                    shape = skinCircleShape()
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            if (selected) {
+                Icon(
+                    imageVector = skinIcon(Icons.Filled.Check),
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+        }
+        Spacer(modifier = Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(R.string.accent_use_cover_title),
+                color = TextPrimary,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium
+            )
+            Text(
+                text = stringResource(R.string.accent_use_cover_subtitle),
+                color = TextSecondary,
+                fontSize = 11.sp
+            )
         }
     }
 }
@@ -203,14 +304,18 @@ private fun PresetSwatch(
         Box(
             modifier = Modifier
                 .size(38.dp)
-                .clip(CircleShape)
-                .background(color),
+                .clip(skinCircleShape())
+                .background(color)
+                .skinPanel(skinCircleShape()),
             contentAlignment = Alignment.Center
         ) {
             if (selected) {
-                Canvas(modifier = Modifier.size(34.dp)) {
-                    drawCircle(Color.White, style = Stroke(width = 2.dp.toPx()))
-                }
+                Icon(
+                    imageVector = skinIcon(Icons.Filled.Check),
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(18.dp)
+                )
             }
         }
         Spacer(modifier = Modifier.height(5.dp))

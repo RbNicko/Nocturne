@@ -3,6 +3,7 @@ package com.nocturne.player.ui.screens
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -15,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -96,12 +98,13 @@ fun HomeScreen(
                 Box(
                     modifier = Modifier
                         .size(44.dp)
-                        .background(SurfaceDark, CircleShape),
+                        .background(SurfaceDark, skinCircleShape())
+                        .skinPanel(skinCircleShape()),
                     contentAlignment = Alignment.Center
                 ) {
                    androidx.compose.material3.Icon(
-                       imageVector = androidx.compose.material.icons.Icons.Filled.DarkMode,
-                       contentDescription = stringResource(R.string.app_name),
+                       imageVector = skinIcon(androidx.compose.material.icons.Icons.Filled.DarkMode),
+                       contentDescription = null,
                        tint = Accent,
                        modifier = Modifier.size(25.dp)
                    )
@@ -149,15 +152,22 @@ fun HomeScreen(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(skinShape(10.dp))
                             .background(
                                 if (isSelected) SurfaceDark
                                 else androidx.compose.ui.graphics.Color.Transparent
                             )
-                            .clickable {
-                                onTopPeriodChange(index)
-                            }
-                            .padding(vertical = 10.dp),
+                            .skinPanel(skinShape(10.dp))
+                            .selectable(
+                                selected = isSelected,
+                                role = Role.Tab,
+                                onClick = { onTopPeriodChange(index) }
+                            )
+                            .defaultMinSize(minHeight = 48.dp)
+                            .padding(
+                                horizontal = if (isPixelSkin) 4.dp else 0.dp,
+                                vertical = 4.dp
+                            ),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(

@@ -1,8 +1,12 @@
 package com.nocturne.player.ui.screens
 
+import androidx.compose.animation.AnimatedContent
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
@@ -10,7 +14,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material.icons.filled.FormatQuote
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Storage
@@ -33,13 +40,19 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import com.nocturne.player.R
 import com.nocturne.player.ui.theme.*
 import kotlin.math.roundToInt
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import com.nocturne.player.lyrics.animation.LyricsAnimationSettings
 
 private enum class SettingsMenu(
@@ -50,7 +63,20 @@ private enum class SettingsMenu(
     LIBRARY(R.string.settings_library_title, R.string.settings_library_subtitle, Icons.Filled.Folder),
     PLAYBACK(R.string.settings_playback_title, R.string.settings_playback_subtitle, Icons.Filled.FormatQuote),
     APPEARANCE(R.string.settings_appearance_title, R.string.settings_appearance_subtitle, Icons.Filled.Palette),
-    STORAGE(R.string.settings_storage_title, R.string.settings_storage_subtitle, Icons.Filled.Storage)
+    STORAGE(R.string.settings_storage_title, R.string.settings_storage_subtitle, Icons.Filled.Storage),
+    BACKUP(R.string.settings_backup_title, R.string.settings_backup_subtitle, Icons.Filled.Backup)
+}
+
+private data class SettingsPage(
+    val menu: SettingsMenu?,
+    val lyrics: Boolean
+) {
+    val depth: Int
+        get() = when {
+            menu == null -> 0
+            lyrics -> 2
+            else -> 1
+        }
 }
 
 @Composable
@@ -69,17 +95,48 @@ fun SettingsScreen(
     onAccentColorChange: (Int) -> Unit,
     secondaryAccentColorArgb: Int,
     onSecondaryAccentColorChange: (Int) -> Unit,
+    useCoverPalette: Boolean,
+    onUseCoverPaletteChange: (Boolean) -> Unit,
+    appSkin: AppSkin,
+    onAppSkinChange: (AppSkin) -> Unit,
     musicLibrarySizeBytes: Long,
     appCacheSizeBytes: Long,
     totalDeviceStorageBytes: Long,
+    backupMessage: String?,
+    onExportBackup: (android.net.Uri) -> Unit,
+    onImportBackup: (android.net.Uri) -> Unit,
+    onDismissBackupMessage: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var selectedMenu by remember { mutableStateOf<SettingsMenu?>(null) }
+    var showLyricsMenu by remember { mutableStateOf(false) }
     var showAccentColorDialog by remember { mutableStateOf(false) }
+    var showThemeDialog by remember { mutableStateOf(false) }
     var showMiniPlayerEffectDialog by remember { mutableStateOf(false) }
 
+    val page = SettingsPage(
+        menu = selectedMenu,
+        lyrics = showLyricsMenu && selectedMenu == SettingsMenu.PLAYBACK
+    )
+
+    val exportBackupLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) onExportBackup(uri)
+    }
+
+    val importBackupLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) onImportBackup(uri)
+    }
+
     BackHandler(enabled = selectedMenu != null) {
-        selectedMenu = null
+        if (showLyricsMenu) {
+            showLyricsMenu = false
+        } else {
+            selectedMenu = null
+        }
     }
 
     LazyColumn(
@@ -99,7 +156,19 @@ fun SettingsScreen(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            if (selectedMenu == null) {
+            AnimatedContent(
+                targetState = page,
+                transitionSpec = {
+                    when {
+                        targetState.depth > initialState.depth -> pushForwardTransform()
+                        targetState.depth < initialState.depth -> pushBackTransform()
+                        else -> fadeThroughTransform()
+                    }
+                },
+                label = "settingsPage"
+            ) { current ->
+            if (current.menu == null) {
+                Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
                     text = stringResource(R.string.settings_subtitle),
                     color = TextPrimary,
@@ -112,29 +181,50 @@ fun SettingsScreen(
                 val menus = SettingsMenu.values()
                 menus.forEachIndexed { index, menu ->
                     SettingsItem(
-                        icon = menu.icon,
+                        icon = skinIcon(menu.icon),
                         title = stringResource(menu.titleRes),
                         subtitle = stringResource(menu.subtitleRes),
-                        onClick = { selectedMenu = menu }
+                        onClick = {
+                            showLyricsMenu = false
+                            selectedMenu = menu
+                        }
                     )
                     if (index != menus.lastIndex) {
                         Spacer(modifier = Modifier.height(12.dp))
                     }
                 }
+                }
             } else {
+                Column(modifier = Modifier.fillMaxWidth()) {
                 Spacer(modifier = Modifier.height(12.dp))
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { selectedMenu = null }) {
+                    IconButton(
+                        onClick = {
+                            if (showLyricsMenu) {
+                                showLyricsMenu = false
+                            } else {
+                                selectedMenu = null
+                            }
+                        }
+                    ) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.settings_back),
+                            imageVector = skinIcon(Icons.AutoMirrored.Filled.ArrowBack),
+                            contentDescription = if (current.lyrics) {
+                                stringResource(R.string.action_back)
+                            } else {
+                                stringResource(R.string.settings_back)
+                            },
                             tint = TextPrimary
                         )
                     }
 
                     Text(
-                        text = stringResource(selectedMenu!!.titleRes),
+                        text = if (current.lyrics) {
+                            stringResource(R.string.settings_lyrics_menu_title)
+                        } else {
+                            stringResource(current.menu.titleRes)
+                        },
                         color = TextPrimary,
                         fontSize = 23.sp,
                         fontWeight = FontWeight.Bold
@@ -143,9 +233,9 @@ fun SettingsScreen(
 
                 Spacer(modifier = Modifier.height(20.dp))
 
-                when (selectedMenu) {
+                when (current.menu) {
                     SettingsMenu.LIBRARY -> SettingsItem(
-                        icon = Icons.Filled.Folder,
+                        icon = skinIcon(Icons.Filled.Folder),
                         title = stringResource(R.string.settings_excluded_folders),
                         subtitle = when (excludedFoldersCount) {
                             0 -> stringResource(R.string.settings_folders_none)
@@ -155,11 +245,18 @@ fun SettingsScreen(
                         onClick = onOpenExcludedFolders
                     )
 
-                    SettingsMenu.PLAYBACK -> Column {
+                    SettingsMenu.PLAYBACK -> if (!current.lyrics) {
+                        SettingsItem(
+                            icon = skinIcon(Icons.Filled.FormatQuote),
+                            title = stringResource(R.string.settings_lyrics_menu_title),
+                            subtitle = stringResource(R.string.settings_lyrics_menu_subtitle),
+                            onClick = { showLyricsMenu = true }
+                        )
+                    } else Column {
                         SettingsSectionTitle(stringResource(R.string.settings_section_lyrics))
                         Spacer(modifier = Modifier.height(12.dp))
                         SettingsSwitchItem(
-                            icon = Icons.Filled.FormatQuote,
+                            icon = skinIcon(Icons.Filled.FormatQuote),
                             title = stringResource(R.string.settings_online_lyrics_title),
                             subtitle = stringResource(R.string.settings_online_lyrics_subtitle),
                             checked = onlineLyricsEnabled,
@@ -167,7 +264,7 @@ fun SettingsScreen(
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         SettingsSwitchItem(
-                            icon = Icons.Filled.FormatQuote,
+                            icon = skinIcon(Icons.Filled.FormatQuote),
                             title = stringResource(R.string.settings_mini_lyrics_title),
                             subtitle = stringResource(R.string.settings_mini_lyrics_subtitle),
                             checked = miniLyricsPreviewEnabled,
@@ -179,7 +276,7 @@ fun SettingsScreen(
                         Spacer(modifier = Modifier.height(12.dp))
 
                         SettingsSwitchItem(
-                            icon = Icons.Filled.FormatQuote,
+                            icon = skinIcon(Icons.Filled.FormatQuote),
                             title = stringResource(R.string.settings_lyrics_animations_title),
                             subtitle = stringResource(R.string.settings_lyrics_animations_subtitle),
                             checked = lyricsAnimationSettings.animationsEnabled,
@@ -195,7 +292,7 @@ fun SettingsScreen(
                         Spacer(modifier = Modifier.height(12.dp))
 
                         SettingsSwitchItem(
-                            icon = Icons.Filled.FormatQuote,
+                            icon = skinIcon(Icons.Filled.FormatQuote),
                             title = stringResource(R.string.settings_reduce_motion_title),
                             subtitle = stringResource(R.string.settings_reduce_motion_subtitle),
                             checked = lyricsAnimationSettings.reduceMotion,
@@ -211,7 +308,7 @@ fun SettingsScreen(
                         Spacer(modifier = Modifier.height(12.dp))
 
                         SettingsSwitchItem(
-                            icon = Icons.Filled.FormatQuote,
+                            icon = skinIcon(Icons.Filled.FormatQuote),
                             title = stringResource(R.string.settings_special_effects_title),
                             subtitle = stringResource(R.string.settings_special_effects_subtitle),
                             checked = lyricsAnimationSettings.specialEffectsEnabled,
@@ -229,12 +326,8 @@ fun SettingsScreen(
                         SettingsSectionTitle(stringResource(R.string.settings_section_visual_effects))
                         Spacer(modifier = Modifier.height(12.dp))
 
-                        val individualEffectsEnabled =
-                            lyricsAnimationSettings.animationsEnabled &&
-                            !lyricsAnimationSettings.reduceMotion
-
                         SettingsSwitchItem(
-                            icon = Icons.Filled.FormatQuote,
+                            icon = skinIcon(Icons.Filled.FormatQuote),
                             title = stringResource(R.string.settings_line_opacity_title),
                             subtitle = stringResource(R.string.settings_line_opacity_subtitle),
                             checked = lyricsAnimationSettings.lineOpacityEnabled,
@@ -250,7 +343,7 @@ fun SettingsScreen(
                         Spacer(modifier = Modifier.height(12.dp))
 
                         SettingsSwitchItem(
-                            icon = Icons.Filled.FormatQuote,
+                            icon = skinIcon(Icons.Filled.FormatQuote),
                             title = stringResource(R.string.settings_line_blur_title),
                             subtitle = stringResource(R.string.settings_line_blur_subtitle),
                             checked = lyricsAnimationSettings.lineBlurEnabled,
@@ -266,7 +359,7 @@ fun SettingsScreen(
                         Spacer(modifier = Modifier.height(12.dp))
 
                         SettingsSwitchItem(
-                            icon = Icons.Filled.FormatQuote,
+                            icon = skinIcon(Icons.Filled.FormatQuote),
                             title = stringResource(R.string.settings_line_translation_title),
                             subtitle = stringResource(R.string.settings_line_translation_subtitle),
                             checked = lyricsAnimationSettings.lineTranslationEnabled,
@@ -282,7 +375,7 @@ fun SettingsScreen(
                         Spacer(modifier = Modifier.height(12.dp))
 
                         SettingsSwitchItem(
-                            icon = Icons.Filled.FormatQuote,
+                            icon = skinIcon(Icons.Filled.FormatQuote),
                             title = stringResource(R.string.settings_line_scale_title),
                             subtitle = stringResource(R.string.settings_line_scale_subtitle),
                             checked = lyricsAnimationSettings.lineScaleEnabled,
@@ -298,7 +391,7 @@ fun SettingsScreen(
                         Spacer(modifier = Modifier.height(12.dp))
 
                         SettingsSwitchItem(
-                            icon = Icons.Filled.FormatQuote,
+                            icon = skinIcon(Icons.Filled.FormatQuote),
                             title = stringResource(R.string.settings_word_glow_title),
                             subtitle = stringResource(R.string.settings_word_glow_subtitle),
                             checked = lyricsAnimationSettings.wordGlowEnabled,
@@ -315,16 +408,32 @@ fun SettingsScreen(
             SettingsMenu.APPEARANCE -> {
                 Column {
                     SettingsItem(
-                        icon = SettingsMenu.APPEARANCE.icon,
+                        icon = skinIcon(Icons.Filled.Palette),
+                        title = stringResource(R.string.settings_theme_title),
+                        subtitle = stringResource(
+                            R.string.settings_theme_current,
+                            skinLabel(appSkin)
+                        ),
+                        onClick = { showThemeDialog = true }
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    SettingsItem(
+                        icon = skinIcon(SettingsMenu.APPEARANCE.icon),
                         title = stringResource(R.string.settings_color_palette_title),
-                        subtitle = stringResource(R.string.settings_color_palette_subtitle),
+                        subtitle = if (useCoverPalette) {
+                            stringResource(R.string.settings_color_palette_cover_subtitle)
+                        } else {
+                            stringResource(R.string.settings_color_palette_subtitle)
+                        },
                         onClick = { showAccentColorDialog = true }
                     )
 
                     Spacer(modifier = Modifier.height(12.dp))
 
                     SettingsItem(
-                        icon = Icons.Filled.Palette,
+                        icon = skinIcon(Icons.Filled.Palette),
                         title = stringResource(R.string.settings_miniplayer_effects_title),
                         subtitle = stringResource(
                             R.string.settings_miniplayer_effects_current,
@@ -341,17 +450,50 @@ fun SettingsScreen(
                         deviceStorageBytes = totalDeviceStorageBytes
                     )
 
-                    null -> Unit
+                    SettingsMenu.BACKUP -> Column {
+                        SettingsSectionTitle(stringResource(R.string.settings_section_backup))
+                        Spacer(modifier = Modifier.height(12.dp))
+                        SettingsItem(
+                            icon = skinIcon(Icons.Filled.Upload),
+                            title = stringResource(R.string.backup_export_title),
+                            subtitle = stringResource(R.string.backup_export_subtitle),
+                            onClick = {
+                                exportBackupLauncher.launch(backupFileName())
+                            }
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        SettingsItem(
+                            icon = skinIcon(Icons.Filled.Download),
+                            title = stringResource(R.string.backup_import_title),
+                            subtitle = stringResource(R.string.backup_import_subtitle),
+                            onClick = {
+                                importBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+                            }
+                        )
+                    }
+
+                }
                 }
             }
+            }
         }
+    }
+
+    if (showThemeDialog) {
+        ThemeDialog(
+            selectedSkin = appSkin,
+            onSelect = onAppSkinChange,
+            onDismiss = { showThemeDialog = false }
+        )
     }
 
     if (showAccentColorDialog) {
         AccentColorDialog(
             initialPrimaryColorArgb = accentColorArgb,
             initialSecondaryColorArgb = secondaryAccentColorArgb,
+            useCoverPalette = useCoverPalette,
             onDismiss = { showAccentColorDialog = false },
+            onUseCoverPaletteChange = onUseCoverPaletteChange,
             onPrimaryConfirm = onAccentColorChange,
             onSecondaryConfirm = { colorArgb ->
                 onSecondaryAccentColorChange(colorArgb)
@@ -367,6 +509,98 @@ fun SettingsScreen(
             onDismiss = { showMiniPlayerEffectDialog = false }
         )
     }
+
+    if (backupMessage != null) {
+        AlertDialog(
+            onDismissRequest = onDismissBackupMessage,
+            shape = skinShape(28.dp),
+            title = {
+                Text(stringResource(R.string.settings_backup_dialog_title))
+            },
+            text = {
+                Text(backupMessage)
+            },
+            confirmButton = {
+                TextButton(onClick = onDismissBackupMessage) {
+                    Text(stringResource(R.string.action_accept))
+                }
+            },
+            containerColor = SurfaceDark
+        )
+    }
+}
+
+private fun backupFileName(): String {
+    val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.getDefault()).format(Date())
+    return "nocturne_backup_$stamp.json"
+}
+
+@Composable
+private fun skinLabel(skin: AppSkin): String = stringResource(
+    when (skin) {
+        AppSkin.DEFAULT -> R.string.theme_default
+        AppSkin.PIXEL -> R.string.theme_pixel
+    }
+)
+
+@Composable
+private fun ThemeDialog(
+    selectedSkin: AppSkin,
+    onSelect: (AppSkin) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = skinShape(28.dp),
+        title = {
+            Text(stringResource(R.string.settings_theme_title))
+        },
+        text = {
+            Column {
+                AppSkin.entries.forEach { skin ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(skinShape(12.dp))
+                            .selectable(
+                                selected = selectedSkin == skin,
+                                role = Role.RadioButton,
+                                onClick = {
+                                    onSelect(skin)
+                                    onDismiss()
+                                }
+                            )
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(
+                            selected = selectedSkin == skin,
+                            onClick = null
+                        )
+                        Text(
+                            text = skinLabel(skin),
+                            color = TextPrimary,
+                            modifier = Modifier.padding(start = 8.dp)
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = stringResource(R.string.settings_theme_description),
+                    color = TextSecondary,
+                    fontSize = 12.sp,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_close))
+            }
+        },
+        containerColor = SurfaceDark
+    )
 }
 
 @Composable
@@ -385,6 +619,7 @@ private fun MiniPlayerEffectDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = skinShape(28.dp),
         title = {
             Text(stringResource(R.string.settings_miniplayer_effects_title))
         },
@@ -394,20 +629,21 @@ private fun MiniPlayerEffectDialog(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable {
-                                onSelect(value)
-                                onDismiss()
-                            }
+                            .clip(skinShape(12.dp))
+                            .selectable(
+                                selected = selectedEffect == value,
+                                role = Role.RadioButton,
+                                onClick = {
+                                    onSelect(value)
+                                    onDismiss()
+                                }
+                            )
                             .padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         RadioButton(
                             selected = selectedEffect == value,
-                            onClick = {
-                                onSelect(value)
-                                onDismiss()
-                            }
+                            onClick = null
                         )
 
                         Text(
@@ -456,12 +692,14 @@ private fun SettingsItem(
     subtitle: String,
     onClick: () -> Unit
 ) {
+    val shape = skinShape(18.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
+            .clip(shape)
             .background(SurfaceDark)
-            .clickable(onClick = onClick)
+            .skinPanel(shape)
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -493,7 +731,7 @@ private fun SettingsItem(
         }
 
         Icon(
-            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            imageVector = skinIcon(Icons.AutoMirrored.Filled.KeyboardArrowRight),
             contentDescription = null,
             tint = TextSecondary
         )
@@ -508,12 +746,18 @@ private fun SettingsSwitchItem(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
+    val shape = skinShape(18.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
+            .clip(shape)
             .background(SurfaceDark)
-            .clickable { onCheckedChange(!checked) }
+            .skinPanel(shape)
+            .toggleable(
+                value = checked,
+                role = Role.Switch,
+                onValueChange = onCheckedChange
+            )
             .padding(start = 16.dp, end = 12.dp, top = 14.dp, bottom = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -546,13 +790,43 @@ private fun SettingsSwitchItem(
 
         Spacer(modifier = Modifier.width(8.dp))
 
+        SkinSwitch(checked = checked)
+    }
+}
+
+@Composable
+private fun SkinSwitch(checked: Boolean) {
+    if (!isPixelSkin) {
         Switch(
             checked = checked,
-            onCheckedChange = onCheckedChange,
+            onCheckedChange = null,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = Color.White,
                 checkedTrackColor = Accent
             )
+        )
+        return
+    }
+
+    val shape = skinShape(4.dp)
+    Box(
+        modifier = Modifier
+            .size(width = 52.dp, height = 28.dp)
+            .clip(shape)
+            .background(if (checked) Accent.copy(alpha = 0.85f) else SurfaceDark)
+            .border(
+                skinBorderWidth,
+                if (checked) Accent else TextSecondary,
+                shape
+            )
+            .padding(4.dp),
+        contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart
+    ) {
+        Box(
+            modifier = Modifier
+                .size(18.dp)
+                .clip(shape)
+                .background(if (checked) Color.White else TextSecondary)
         )
     }
 }
@@ -608,8 +882,9 @@ private fun StorageUsageSection(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(18.dp)
-                .clip(CircleShape)
+                .clip(skinShape(4.dp))
                 .background(Color.White.copy(alpha = 0.08f))
+                .skinPanel(skinShape(4.dp))
         ) {
             if (libraryFraction > 0f) {
                 Box(
@@ -675,7 +950,7 @@ private fun StorageUsageLegend(
         Box(
             modifier = Modifier
                 .size(10.dp)
-                .clip(CircleShape)
+                .clip(skinCircleShape())
                 .background(color)
         )
         Spacer(modifier = Modifier.width(10.dp))

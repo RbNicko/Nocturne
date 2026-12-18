@@ -33,6 +33,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -50,6 +51,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.platform.LocalDensity
@@ -94,7 +97,7 @@ fun RotatingCover(
             .graphicsLayer { rotationZ = angle },
         placeholder = {
             Icon(
-                imageVector = Icons.Filled.MusicNote,
+                imageVector = skinIcon(Icons.Filled.MusicNote),
                 contentDescription = null,
                 tint = Accent
             )
@@ -107,6 +110,7 @@ fun NowPlayingOrb(
     artworkUri: Uri?,
     isPlaying: Boolean,
     progress: () -> Float,
+    onBoundsChanged: (Rect) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val ringColor = rememberArtworkColor(artworkUri)
@@ -133,6 +137,7 @@ fun NowPlayingOrb(
 
     Box(
         modifier = modifier
+            .onGloballyPositioned { onBoundsChanged(it.boundsInRoot()) }
             .graphicsLayer { clip = false }
             .drawBehind {
                 val stroke = 3.dp.toPx()
@@ -217,6 +222,7 @@ fun MiniPlayerBar(
     onPreviousTrack: () -> Unit,
     onNextTrack: () -> Unit,
     onClick: () -> Unit,
+    onCoverBoundsChanged: (Rect) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val dragOffset = remember {
@@ -285,7 +291,8 @@ fun MiniPlayerBar(
                     }
                 )
             }
-            .liquidGlassSurface(CircleShape)
+            .liquidGlassSurface(skinCircleShape())
+            .skinPanel(skinCircleShape())
             .clickable(onClick = onClick),
         contentAlignment = Alignment.CenterStart
     ) {
@@ -317,7 +324,11 @@ fun MiniPlayerBar(
             RotatingCover(
                 artworkUri = playback.artworkUri,
                 isPlaying = playback.isPlaying,
-                modifier = Modifier.size(48.dp)
+                modifier = Modifier
+                    .size(48.dp)
+                    .onGloballyPositioned {
+                        onCoverBoundsChanged(it.boundsInRoot())
+                    }
             )
 
             Spacer(modifier = Modifier.width(12.dp))
@@ -346,9 +357,9 @@ fun MiniPlayerBar(
             IconButton(onClick = onTogglePlayPause) {
                 Icon(
                     imageVector = if (playback.isPlaying) {
-                        Icons.Filled.Pause
+                        skinIcon(Icons.Filled.Pause)
                     } else {
-                        Icons.Filled.PlayArrow
+                        skinIcon(Icons.Filled.PlayArrow)
                     },
                     contentDescription = if (playback.isPlaying) {
                         stringResource(R.string.action_pause)

@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -45,9 +46,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.nocturne.player.ui.theme.SurfaceDark
-import com.nocturne.player.ui.theme.TextPrimary
-import com.nocturne.player.ui.theme.TextSecondary
+import com.nocturne.player.ui.theme.*
 
 @Composable
 fun BoxScope.GlassSheet(
@@ -63,8 +62,8 @@ fun BoxScope.GlassSheet(
 
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(),
-        exit = fadeOut()
+        enter = fadeIn(tween(durationMillis = Motion.FADE_IN_MS)),
+        exit = fadeOut(tween(durationMillis = Motion.FADE_OUT_MS))
     ) {
         Box(
             modifier = Modifier
@@ -78,8 +77,18 @@ fun BoxScope.GlassSheet(
 
     AnimatedVisibility(
         visible = visible,
-        enter = slideInVertically { it } + fadeIn(),
-        exit = slideOutVertically { it } + fadeOut(),
+        enter = slideInVertically(
+            animationSpec = tween(
+                durationMillis = Motion.SHEET_ENTER_MS,
+                easing = Motion.Emphasized
+            )
+        ) { it } + fadeIn(tween(durationMillis = Motion.FADE_IN_MS)),
+        exit = slideOutVertically(
+            animationSpec = tween(
+                durationMillis = Motion.SHEET_EXIT_MS,
+                easing = Motion.Emphasized
+            )
+        ) { it } + fadeOut(tween(durationMillis = Motion.FADE_OUT_MS)),
         modifier = modifier.align(Alignment.BottomCenter)
     ) {
         SheetPanel(
@@ -107,7 +116,7 @@ private fun SheetPanel(
         dragY = (dragY + delta).coerceAtLeast(0f)
     }
 
-    val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    val shape = skinTopShape(28.dp)
 
     Column(
         modifier = Modifier
@@ -117,7 +126,11 @@ private fun SheetPanel(
             .graphicsLayer { translationY = dragY }
             .clip(shape)
             .background(SurfaceDark.copy(alpha = 0.90f))
-            .border(1.dp, Color.White.copy(alpha = 0.08f), shape)
+            .border(
+                skinBorderWidth,
+                if (isPixelSkin) skinPanelBorder else Color.White.copy(alpha = 0.08f),
+                shape
+            )
             .pointerInput(Unit) { detectTapGestures { } }
             .draggable(
                 state = dragState,
@@ -141,8 +154,8 @@ private fun SheetPanel(
             modifier = Modifier
                 .padding(top = 10.dp)
                 .align(Alignment.CenterHorizontally)
-                .size(width = 40.dp, height = 4.dp)
-                .clip(CircleShape)
+                .size(width = 40.dp, height = if (isPixelSkin) 6.dp else 4.dp)
+                .clip(if (isPixelSkin) skinShape(3.dp) else CircleShape)
                 .background(Color.White.copy(alpha = 0.25f))
         )
 

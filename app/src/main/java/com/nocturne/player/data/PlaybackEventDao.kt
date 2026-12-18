@@ -9,6 +9,15 @@ interface PlaybackEventDao {
     @Insert
     suspend fun insert(event: PlaybackEventEntity)
 
+    @Insert
+    suspend fun insertAll(events: List<PlaybackEventEntity>)
+
+    @Query("SELECT * FROM playback_events ORDER BY playedAt ASC")
+    suspend fun getAllEvents(): List<PlaybackEventEntity>
+
+    @Query("DELETE FROM playback_events")
+    suspend fun deleteAll()
+
     @Query("""
         SELECT CAST(strftime('%H', playedAt / 1000, 'unixepoch', 'localtime') AS INTEGER) AS bucket,
                COUNT(*) AS playCount

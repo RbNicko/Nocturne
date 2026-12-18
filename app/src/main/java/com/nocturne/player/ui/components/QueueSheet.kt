@@ -3,6 +3,7 @@ package com.nocturne.player.ui.components
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
@@ -22,29 +23,38 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -55,8 +65,14 @@ import com.nocturne.player.R
 import com.nocturne.player.ui.theme.Accent
 import com.nocturne.player.ui.theme.TextPrimary
 import com.nocturne.player.ui.theme.TextSecondary
+import com.nocturne.player.ui.theme.isPixelSkin
+import com.nocturne.player.ui.theme.skinIcon
+import com.nocturne.player.ui.theme.skinSoftFill
+import com.nocturne.player.ui.theme.skinPanel
+import com.nocturne.player.ui.theme.skinShape
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 @Composable
 fun QueueContent(
@@ -65,6 +81,7 @@ fun QueueContent(
     onPlayItem: (Int) -> Unit,
     onRemoveItem: (Int) -> Unit,
     onPlayNextItem: (Int) -> Unit,
+    onMoveItem: (Int, Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val current = queue.firstOrNull()
@@ -133,10 +150,13 @@ fun QueueContent(
                 )
             }
 
-            items(
+            itemsIndexed(
                 items = keyed,
-                key = { it.second }
-            ) { (item, _) ->
+                key = { _, pair -> pair.second }
+            ) { position, (item, _) ->
+                val previous = upcoming.getOrNull(position - 1)
+                val next = upcoming.getOrNull(position + 1)
+
                 SwipeableQueueRow(
                     playNextEnabled = playNextEnabled,
                     onRemove = { onRemoveItem(item.index) },
@@ -146,7 +166,17 @@ fun QueueContent(
                     QueueRow(
                         item = item,
                         highlighted = false,
-                        onClick = { onPlayItem(item.index) }
+                        onClick = { onPlayItem(item.index) },
+                        onMoveUp = if (playNextEnabled && previous != null) {
+                            { onMoveItem(item.index, previous.index) }
+                        } else {
+                            null
+                        },
+                        onMoveDown = if (playNextEnabled && next != null) {
+                            { onMoveItem(item.index, next.index) }
+                        } else {
+                            null
+                        }
                     )
                 }
             }
@@ -207,7 +237,7 @@ private fun SwipeableQueueRow(
             Row(
                 modifier = Modifier
                     .matchParentSize()
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(skinShape(14.dp))
                     .background(
                         if (removing) {
                             Color(0xFF9B2C2C)
@@ -225,7 +255,7 @@ private fun SwipeableQueueRow(
             ) {
                 if (!removing) {
                     Icon(
-                        imageVector = Icons.Filled.SkipNext,
+                        imageVector = skinIcon(Icons.Filled.SkipNext),
                         contentDescription = null,
                         tint = Color.White,
                         modifier = Modifier.size(22.dp)
@@ -249,7 +279,7 @@ private fun SwipeableQueueRow(
                     Spacer(modifier = Modifier.width(8.dp))
 
                     Icon(
-                        imageVector = Icons.Filled.Delete,
+                        imageVector = skinIcon(Icons.Filled.Delete),
                         contentDescription = null,
                         tint = Color.White,
                         modifier = Modifier.size(22.dp)
@@ -261,7 +291,7 @@ private fun SwipeableQueueRow(
         Box(
             modifier = Modifier
                 .offset { IntOffset(dragX.roundToInt(), 0) }
-                .clip(RoundedCornerShape(14.dp))
+                .clip(skinShape(14.dp))
                 .background(
                     if (dragX != 0f) Color(0xFF1B1720) else Color.Transparent
                 )
@@ -321,19 +351,24 @@ private fun SwipeableQueueRow(
 private fun QueueRow(
     item: QueueItem,
     highlighted: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onMoveUp: (() -> Unit)? = null,
+    onMoveDown: (() -> Unit)? = null
 ) {
+    val playingContentDescription = stringResource(R.string.queue_playing)
+    val rowShape = skinShape(14.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(rowShape)
             .background(
                 if (highlighted) {
-                    Color.White.copy(alpha = 0.07f)
+                    if (isPixelSkin) skinSoftFill else Color.White.copy(alpha = 0.07f)
                 } else {
                     Color.Transparent
                 }
             )
+            .skinPanel(rowShape)
             .clickable(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -343,11 +378,12 @@ private fun QueueRow(
             artworkUri = item.uri,
             modifier = Modifier
                 .size(46.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(Color.White.copy(alpha = 0.08f)),
+                .clip(skinShape(10.dp))
+                .background(Color.White.copy(alpha = 0.08f))
+                .skinPanel(skinShape(10.dp)),
             placeholder = {
                 Icon(
-                    imageVector = Icons.Filled.MusicNote,
+                    imageVector = skinIcon(Icons.Filled.MusicNote),
                     contentDescription = null,
                     tint = Accent,
                     modifier = Modifier.size(22.dp)
@@ -381,19 +417,114 @@ private fun QueueRow(
         Spacer(modifier = Modifier.width(8.dp))
 
         if (highlighted) {
-            Icon(
-                imageVector = Icons.Filled.GraphicEq,
-                contentDescription = stringResource(R.string.queue_playing),
-                tint = Accent,
-                modifier = Modifier.padding(end = 8.dp)
-            )
+            if (isPixelSkin) {
+                PlayingEqualizer(
+                    color = Accent,
+                    modifier = Modifier
+                        .padding(end = 8.dp)
+                        .semantics {
+                            contentDescription = playingContentDescription
+                        }
+                )
+            } else {
+                Icon(
+                    imageVector = skinIcon(Icons.Filled.GraphicEq),
+                    contentDescription = playingContentDescription,
+                    tint = Accent,
+                    modifier = Modifier.padding(end = 8.dp)
+                )
+            }
         } else if (item.durationMs > 0L) {
             Text(
                 text = formatDuration(item.durationMs),
                 color = TextSecondary,
                 fontSize = 12.sp,
-                modifier = Modifier.padding(end = 8.dp)
+                modifier = Modifier.padding(end = 4.dp)
             )
+        }
+
+        if (onMoveUp != null || onMoveDown != null) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(
+                    onClick = { onMoveUp?.invoke() },
+                    enabled = onMoveUp != null,
+                    modifier = Modifier.size(48.dp)
+                ) {
+                    Icon(
+                        imageVector = skinIcon(Icons.Filled.KeyboardArrowUp),
+                        contentDescription = stringResource(R.string.queue_move_up),
+                        tint = if (onMoveUp != null) {
+                            TextSecondary
+                        } else {
+                            TextSecondary.copy(alpha = 0.25f)
+                        },
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+
+                IconButton(
+                    onClick = { onMoveDown?.invoke() },
+                    enabled = onMoveDown != null,
+                    modifier = Modifier.size(48.dp)
+                ) {
+                    Icon(
+                        imageVector = skinIcon(Icons.Filled.KeyboardArrowDown),
+                        contentDescription = stringResource(R.string.queue_move_down),
+                        tint = if (onMoveDown != null) {
+                            TextSecondary
+                        } else {
+                            TextSecondary.copy(alpha = 0.25f)
+                        },
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlayingEqualizer(
+    color: Color,
+    modifier: Modifier = Modifier
+) {
+    var time by remember { mutableFloatStateOf(0f) }
+
+    LaunchedEffect(Unit) {
+        var last = withFrameNanos { it }
+
+        while (true) {
+            val now = withFrameNanos { it }
+            time += (now - last) / 1_000_000_000f
+            last = now
+        }
+    }
+
+    Canvas(
+        modifier = modifier.size(width = 22.dp, height = 18.dp)
+    ) {
+        val block = 3.dp.toPx()
+        val step = 6.dp.toPx()
+        val quantized = (time * 8f).toInt() / 8f
+        val bottom = size.height
+        var x = (size.width - step * 3f) / 2f + block / 2f
+
+        repeat(3) { index ->
+            val wave = sin(quantized * 5.2f + index * 1.7f)
+            val level = ((wave + 1f) / 2f * 3.4f).toInt().coerceIn(1, 4)
+
+            for (slot in 0 until level) {
+                val top = bottom - (slot + 1) * (block + 1.dp.toPx())
+                drawRect(
+                    color = color,
+                    topLeft = Offset(x, top),
+                    size = Size(block, block)
+                )
+            }
+
+            x += step
         }
     }
 }

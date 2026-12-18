@@ -14,6 +14,7 @@ import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -42,10 +43,20 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import android.media.AudioManager
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import com.nocturne.player.PlaybackUiState
+import com.nocturne.player.R
 import com.nocturne.player.QueueItem
 import com.nocturne.player.data.AudioQualityInfo
+import com.nocturne.player.data.AudioTrack
+import com.nocturne.player.ui.components.GlassSheet
 import com.nocturne.player.data.LyricsUiState
 import com.nocturne.player.ui.components.readVolumeText
 import com.nocturne.player.ui.components.rememberArtworkColor
@@ -62,10 +73,16 @@ import com.nocturne.player.lyrics.animation.LyricsAnimationSettings
 import com.nocturne.player.data.MotionArtworkEntity
 import com.nocturne.player.data.artwork.MotionArtworkHlsState
 import com.nocturne.player.ui.components.MotionArtworkHlsVideo
+import com.nocturne.player.ui.theme.skinIcon
 
 @Composable
 fun PlayerScreen(
     playback: PlaybackUiState,
+    currentTrack: AudioTrack?,
+    canGoToArtist: Boolean,
+    canGoToAlbum: Boolean,
+    onGoToArtist: () -> Unit,
+    onGoToAlbum: () -> Unit,
     positionMs: () -> Long,
     qualityLabel: String?,
     qualityInfo: AudioQualityInfo?,
@@ -83,6 +100,7 @@ fun PlayerScreen(
     onPlayQueueItem: (Int) -> Unit,
     onRemoveQueueItem: (Int) -> Unit,
     onPlayNextQueueItem: (Int) -> Unit,
+    onMoveQueueItem: (Int, Int) -> Unit,
     lyricsState: LyricsUiState,
     miniLyricsPreviewEnabled: Boolean,
     lyricsAnimationSettings: LyricsAnimationSettings,
@@ -99,6 +117,10 @@ fun PlayerScreen(
     onRetryLyrics: () -> Unit,
     currentMotionArtwork: MotionArtworkEntity?,
     motionArtworkHlsState: MotionArtworkHlsState,
+    sleepTimerRemainingMs: Long,
+    onSetSleepTimer: (Int) -> Unit,
+    closing: Boolean = false,
+    onDragOffsetChange: (Float) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -141,8 +163,12 @@ fun PlayerScreen(
     var showLyrics by remember { mutableStateOf(false) }
     var immersiveLyrics by remember { mutableStateOf(false) }
     var showVideoOffsetDialog by remember { mutableStateOf(false) }
+    var showSleepTimer by remember { mutableStateOf(false) }
+    var showOptions by remember { mutableStateOf(false) }
+    var showSongInfo by remember { mutableStateOf(false) }
 
-    val anySheetOpen = showQuality || showQueue || immersiveLyrics
+    val anySheetOpen = showQuality || showQueue || immersiveLyrics ||
+        showSleepTimer || showOptions || showSongInfo
 
     var immersive by remember { mutableStateOf(false) }
 
@@ -154,6 +180,7 @@ fun PlayerScreen(
 
     var dragY by remember { mutableFloatStateOf(0f) }
     var rawDrag by remember { mutableFloatStateOf(0f) }
+    var closingLocally by remember { mutableStateOf(false) }
 
     var coverDragX by remember { mutableFloatStateOf(0f) }
 
@@ -204,6 +231,7 @@ fun PlayerScreen(
     val closeDragState = rememberDraggableState { delta ->
         rawDrag += delta
         dragY = rawDrag.coerceAtLeast(0f)
+        onDragOffsetChange(dragY)
     }
 
     val coverDragState = rememberDraggableState { delta ->
@@ -234,6 +262,7 @@ fun PlayerScreen(
                     val queueDistance = with(density) { 120.dp.toPx() }
 
                     if (dragY > closeDistance || velocity > 1800f) {
+                        closingLocally = true
                         onClose()
 
                     } else {
@@ -247,7 +276,10 @@ fun PlayerScreen(
                             initialValue = dragY,
                             targetValue = 0f,
                             animationSpec = spring()
-                        ) { value, _ -> dragY = value }
+                        ) { value, _ ->
+                            dragY = value
+                            onDragOffsetChange(value)
+                        }
 
                         rawDrag = 0f
                     }
@@ -262,12 +294,13 @@ fun PlayerScreen(
             scrimColor = scrimColor,
             palette = palette,
             isPlaying = playback.isPlaying,
-            tiltX = tiltX,
-            tiltY = tiltY,
+            tiltX = { tiltX },
+            tiltY = { tiltY },
             parallaxX = parallaxX,
             parallaxY = parallaxY,
-            coverDragX = coverDragX,
-            screenWidthPx = screenWidthPx
+            coverDragX = { coverDragX },
+            screenWidthPx = screenWidthPx,
+            showCover = !closing && !closingLocally
         )
 
         Box(
@@ -345,7 +378,7 @@ fun PlayerScreen(
                         MiniLyricsPreview(
                             lyricsState = lyricsState,
                             lyricsAnimationSettings = lyricsAnimationSettings,
-                            positionMs = positionMs(),
+                            positionMs = positionMs,
                             visible = true,
                             singleLine = true,
                             modifier = Modifier
@@ -393,19 +426,58 @@ fun PlayerScreen(
                 album = playback.album,
                 immersive = immersive,
                 immersiveLyrics = immersiveLyrics,
-                videoMode = videoMode,
-                videoAssigned = videoUri != null,
-                onSelectVideo = onSelectVideo,
-                onOpenVideoOffset = { showVideoOffsetDialog = true },
+                sleepTimerRemainingMs = sleepTimerRemainingMs,
+                onOpenOptions = {
+                    tick()
+                    showOptions = true
+                },
                 onBack = {
                     tick()
                     if (immersiveLyrics) {
                         immersiveLyrics = false
                     } else {
+                        closingLocally = true
                         onClose()
                     }
                 }
             )
+
+            if (motionArtworkHlsState is MotionArtworkHlsState.Failed &&
+                motionArtworkHlsState.isNetworkError
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    GlassPill {
+                        Icon(
+                            imageVector = skinIcon(Icons.Filled.CloudOff),
+                            contentDescription = null,
+                            tint = Color.White.copy(alpha = 0.85f),
+                            modifier = Modifier
+                                .padding(start = 10.dp, top = 6.dp, bottom = 6.dp)
+                                .size(15.dp)
+                        )
+
+                        Spacer(modifier = Modifier.width(6.dp))
+
+                        Text(
+                            text = stringResource(R.string.motion_hls_network_error),
+                            color = Color.White.copy(alpha = 0.85f),
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(
+                                end = 12.dp,
+                                top = 6.dp,
+                                bottom = 6.dp
+                            )
+                        )
+                    }
+                }
+            }
 
             Box(
                 modifier = Modifier
@@ -514,9 +586,65 @@ fun PlayerScreen(
             onPlayQueueItem = onPlayQueueItem,
             onRemoveQueueItem = onRemoveQueueItem,
             onPlayNextQueueItem = onPlayNextQueueItem,
+            onMoveQueueItem = onMoveQueueItem,
             onTick = { tick() },
             onStrongTick = { strongTick() }
         )
+
+        GlassSheet(
+            visible = showOptions,
+            onDismiss = { showOptions = false },
+            title = stringResource(R.string.player_options_title),
+            subtitle = currentTrack?.title ?: playback.title,
+            heightFraction = 0.62f
+        ) {
+            PlayerOptionsSheetContent(
+                canGoToArtist = canGoToArtist,
+                canGoToAlbum = canGoToAlbum,
+                sleepTimerRemainingMs = sleepTimerRemainingMs,
+                videoMode = videoMode,
+                videoAssigned = videoUri != null,
+                onGoToArtist = {
+                    showOptions = false
+                    closingLocally = true
+                    onGoToArtist()
+                },
+                onGoToAlbum = {
+                    showOptions = false
+                    closingLocally = true
+                    onGoToAlbum()
+                },
+                onOpenSongInfo = {
+                    showOptions = false
+                    showSongInfo = true
+                },
+                onOpenSleepTimer = {
+                    showOptions = false
+                    showSleepTimer = true
+                },
+                onSelectVideo = {
+                    showOptions = false
+                    onSelectVideo()
+                },
+                onOpenVideoOffset = {
+                    showOptions = false
+                    showVideoOffsetDialog = true
+                }
+            )
+        }
+
+        GlassSheet(
+            visible = showSongInfo,
+            onDismiss = { showSongInfo = false },
+            title = stringResource(R.string.player_song_info_title),
+            subtitle = currentTrack?.artist ?: playback.artist,
+            heightFraction = 0.82f
+        ) {
+            SongMetadataContent(
+                playback = playback,
+                track = currentTrack
+            )
+        }
 
         if (showVideoOffsetDialog) {
             VideoOffsetDialog(
@@ -526,6 +654,17 @@ fun PlayerScreen(
                     onVideoOffsetChange(offset)
                     showVideoOffsetDialog = false
                 }
+            )
+        }
+
+        if (showSleepTimer) {
+            SleepTimerDialog(
+                remainingMs = sleepTimerRemainingMs,
+                onSelect = { minutes ->
+                    onSetSleepTimer(minutes)
+                    showSleepTimer = false
+                },
+                onDismiss = { showSleepTimer = false }
             )
         }
     }

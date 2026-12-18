@@ -136,8 +136,6 @@ fun StarfieldBackground(modifier: Modifier = Modifier) {
         }
     }
 
-    val currentShotProgress = shotProgress.value
-
     Canvas(modifier = modifier.fillMaxSize()) {
         drawRect(Color.Black)
 
@@ -189,6 +187,7 @@ fun StarfieldBackground(modifier: Modifier = Modifier) {
         }
 
         shootingStar?.let { shot ->
+            val currentShotProgress = shotProgress.value
             val directionLength = sqrt((shot.dx * shot.dx + shot.dy * shot.dy).toDouble()).toFloat()
             val direction = Offset(shot.dx / directionLength, shot.dy / directionLength)
             val head = Offset(

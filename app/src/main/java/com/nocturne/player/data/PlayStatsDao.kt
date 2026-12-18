@@ -21,6 +21,9 @@ interface PlayStatsDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertInitialStats(stats: PlayStatsEntity)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertStats(stats: List<PlayStatsEntity>)
+
     @Query("""
         UPDATE play_stats
         SET playCount = playCount + 1,
@@ -51,4 +54,7 @@ interface PlayStatsDao {
         LIMIT 1
     """)
     suspend fun getStatsForTrack(trackId: Long): PlayStatsEntity?
+
+    @Query("SELECT * FROM play_stats")
+    suspend fun getAllStats(): List<PlayStatsEntity>
 }

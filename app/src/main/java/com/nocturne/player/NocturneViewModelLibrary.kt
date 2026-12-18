@@ -43,6 +43,7 @@ internal fun NocturneViewModel.loadLibraryIfNeeded() {
 
             applyLibrary(loaded)
             hasLoadedLibrary = true
+            restoreLastPlaybackIfNeeded()
 
         } finally {
             isLoading = false
@@ -72,6 +73,7 @@ fun NocturneViewModel.refreshLibrary() {
 
             applyLibrary(scanned)
             hasLoadedLibrary = true
+            restoreLastPlaybackIfNeeded()
 
         } finally {
             isLoading = false

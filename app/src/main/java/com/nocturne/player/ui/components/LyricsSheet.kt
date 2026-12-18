@@ -120,17 +120,20 @@ fun LyricsOverlay(
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = if (state.onlineDisabled) {
-                            stringResource(R.string.lyrics_not_stored)
-                        } else {
-                            stringResource(R.string.lyrics_not_found)
+                        text = when {
+                            state.onlineError ->
+                                stringResource(R.string.lyrics_network_error)
+                            state.onlineDisabled ->
+                                stringResource(R.string.lyrics_not_stored)
+                            else ->
+                                stringResource(R.string.lyrics_not_found)
                         },
                         color = TextSecondary,
                         fontSize = 15.sp,
                         textAlign = TextAlign.Center
                     )
 
-                    if (!state.onlineDisabled) {
+                    if (state.onlineError || !state.onlineDisabled) {
                         TextButton(onClick = onRetry) {
                             Text(text = stringResource(R.string.action_retry), color = Accent)
                         }

@@ -7,9 +7,13 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.hls.playlist.HlsMultivariantPlaylist
 import androidx.media3.exoplayer.hls.playlist.HlsPlaylistParser
 import com.nocturne.player.R
+import com.nocturne.player.data.NetworkPolicy
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 data class MotionArtworkHlsVariant(
@@ -27,27 +31,60 @@ class MotionArtworkHlsVariantInspector(private val context: Context) {
 
     suspend fun inspect(
         playlistUrl: String
-    ): List<MotionArtworkHlsVariant> = withContext(Dispatchers.IO) {
-
+    ): List<MotionArtworkHlsVariant> {
         require(playlistUrl.isNotBlank()) {
             context.getString(R.string.hls_error_empty_url)
         }
+
+        var lastError: IOException? = null
+
+        for (attempt in 0 until NetworkPolicy.MAX_ATTEMPTS) {
+            try {
+                return inspectOnce(playlistUrl)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: IOException) {
+                lastError = error
+
+                if (attempt < NetworkPolicy.MAX_ATTEMPTS - 1) {
+                    delay(NetworkPolicy.INITIAL_BACKOFF_MS * (attempt + 1))
+                }
+            }
+        }
+
+        throw lastError
+            ?: IllegalStateException(context.getString(R.string.motion_artwork_error))
+    }
+
+    private suspend fun inspectOnce(
+        playlistUrl: String
+    ): List<MotionArtworkHlsVariant> = withContext(Dispatchers.IO) {
 
         val connection = URL(playlistUrl)
             .openConnection() as HttpURLConnection
 
         try {
             connection.requestMethod = "GET"
-            connection.connectTimeout = 15000
-            connection.readTimeout = 15000
+            connection.connectTimeout = NetworkPolicy.HLS_CONNECT_TIMEOUT_MS
+            connection.readTimeout = NetworkPolicy.HLS_READ_TIMEOUT_MS
             connection.setRequestProperty(
                 "Accept",
                 "application/vnd.apple.mpegurl, application/x-mpegURL, */*"
             )
 
-            if (connection.responseCode !in 200..299) {
+            val responseCode = connection.responseCode
+
+            if (responseCode !in 200..299) {
+                if (
+                    responseCode in 500..599 ||
+                    responseCode == 408 ||
+                    responseCode == 429
+                ) {
+                    throw IOException("HTTP $responseCode")
+                }
+
                 throw IllegalStateException(
-                    context.getString(R.string.hls_error_http, connection.responseCode)
+                    context.getString(R.string.hls_error_http, responseCode)
                 )
             }
 

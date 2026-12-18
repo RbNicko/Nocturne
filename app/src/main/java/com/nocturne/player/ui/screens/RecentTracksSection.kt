@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
@@ -30,13 +31,15 @@ import com.nocturne.player.ui.components.AlbumArt
 import com.nocturne.player.ui.theme.SurfaceDark
 import com.nocturne.player.ui.theme.TextPrimary
 import com.nocturne.player.ui.theme.TextSecondary
+import com.nocturne.player.ui.theme.skinPanel
+import com.nocturne.player.ui.theme.skinShape
 
 @Composable
 internal fun RecentTracksSection(
     tracks: List<AudioTrack>,
     onTrackClick: (List<AudioTrack>, Int) -> Unit
 ) {
-    val recentTracks = tracks.take(20)
+    val recentTracks = remember(tracks) { tracks.take(20) }
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
@@ -92,8 +95,9 @@ private fun RecentTrackCover(
         Box(
             modifier = Modifier
                 .size(112.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(skinShape(12.dp))
                 .background(SurfaceDark)
+                .skinPanel(skinShape(12.dp))
                 .clickable(onClick = onClick)
         ) {
             AlbumArt(

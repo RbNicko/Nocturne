@@ -29,7 +29,9 @@ import com.nocturne.player.data.LyricsUiState
 import com.nocturne.player.data.RankedTrack
 import com.nocturne.player.data.SettingsStore
 import com.nocturne.player.lyrics.animation.LyricsAnimationSettings
+import com.nocturne.player.ui.theme.AppSkin
 import com.nocturne.player.ui.theme.updateAccentColor
+import com.nocturne.player.ui.theme.updateAppSkin
 import com.nocturne.player.ui.theme.updateSecondaryAccentColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -189,12 +191,13 @@ class NocturneViewModel(application: Application) : AndroidViewModel(application
             )
 
     private var playbackConnected = false
-    private var pendingPlayback: (() -> Unit)? = null
+    private val pendingPlayback = ArrayDeque<() -> Unit>()
 
     internal val playbackController = PlaybackController(application) {
         playbackConnected = true
-        pendingPlayback?.invoke()
-        pendingPlayback = null
+        while (pendingPlayback.isNotEmpty()) {
+            pendingPlayback.removeFirst().invoke()
+        }
     }
 
     internal val videoPlaybackController = VideoPlaybackController(application)
@@ -226,11 +229,19 @@ class NocturneViewModel(application: Application) : AndroidViewModel(application
     )
         internal set
 
+    var appSkin by mutableStateOf(AppSkin.fromStorage(settingsStore.getAppSkin()))
+        internal set
+
     var accentColorArgb by mutableIntStateOf(settingsStore.getAccentColorArgb())
         internal set
 
     var secondaryAccentColorArgb by mutableIntStateOf(settingsStore.getSecondaryAccentColorArgb())
         internal set
+
+    var useCoverPalette by mutableStateOf(settingsStore.isCoverPaletteEnabled())
+        internal set
+
+    internal var coverPaletteJob: Job? = null
 
     var musicLibrarySizeBytes by mutableLongStateOf(0L)
         internal set
@@ -244,12 +255,26 @@ class NocturneViewModel(application: Application) : AndroidViewModel(application
     internal var lyricsJob: Job? = null
     internal var lyricsForId: String? = null
 
+    var sleepTimerRemainingMs by mutableLongStateOf(0L)
+        internal set
+
+    internal var sleepTimerEndsAtMs: Long = 0L
+    internal var sleepTimerJob: Job? = null
+    internal var lastPlaybackRestored: Boolean = false
+
+    var backupMessage by mutableStateOf<String?>(null)
+        internal set
+
     var positionMs by mutableLongStateOf(0L)
         private set
 
     init {
+        updateAppSkin(appSkin)
         updateAccentColor(Color(accentColorArgb))
         updateSecondaryAccentColor(Color(secondaryAccentColorArgb))
+        if (useCoverPalette) {
+            applyCoverPalette(playbackState.value.artworkUri)
+        }
         loadLibraryIfNeeded()
         loadTopTracks()
         loadPlaybackTimeDistribution()
@@ -266,12 +291,31 @@ class NocturneViewModel(application: Application) : AndroidViewModel(application
                 }
 
                 if (state.isPlaying) {
+                    var ticks = 0
+
                     while (true) {
                         delay(250)
                         positionMs = playbackController.currentPosition()
+                        ticks++
+
+                        if (ticks >= 8) {
+                            ticks = 0
+                            persistCurrentPlayback()
+                        }
                     }
+                } else {
+                    persistCurrentPlayback()
                 }
             }
+        }
+        viewModelScope.launch {
+            playbackController.state
+                .distinctUntilChangedBy { it.artworkUri }
+                .collect { state ->
+                    if (useCoverPalette) {
+                        applyCoverPalette(state.artworkUri)
+                    }
+                }
         }
         viewModelScope.launch {
             playbackController.state
@@ -410,11 +454,11 @@ class NocturneViewModel(application: Application) : AndroidViewModel(application
         runWhenConnected(request)
     }
 
-    private fun runWhenConnected(action: () -> Unit) {
+    internal fun runWhenConnected(action: () -> Unit) {
         if (playbackConnected) {
             action()
         } else {
-            pendingPlayback = action
+            pendingPlayback.addLast(action)
         }
     }
 
@@ -433,7 +477,7 @@ class NocturneViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun togglePlayPause() {
-        playbackController.togglePlayPause()
+        runWhenConnected { playbackController.togglePlayPause() }
     }
 
     fun playQueueItem(index: Int) {
@@ -446,6 +490,10 @@ class NocturneViewModel(application: Application) : AndroidViewModel(application
 
     fun moveQueueItemNext(index: Int) {
         playbackController.moveQueueItemNext(index)
+    }
+
+    fun moveQueueItem(index: Int, targetIndex: Int) {
+        playbackController.moveQueueItem(index, targetIndex)
     }
 
     fun openPlayer() {
@@ -495,6 +543,9 @@ class NocturneViewModel(application: Application) : AndroidViewModel(application
     }
 
     override fun onCleared() {
+        coverPaletteJob?.cancel()
+        persistCurrentPlayback()
+        sleepTimerJob?.cancel()
         videoPlaybackController.release()
         playbackController.release()
         super.onCleared()

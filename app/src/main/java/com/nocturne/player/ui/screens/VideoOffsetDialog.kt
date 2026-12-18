@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -50,6 +49,9 @@ import com.nocturne.player.ui.theme.TextPrimary
 import com.nocturne.player.ui.theme.TextSecondary
 import java.util.Locale
 import kotlin.math.roundToLong
+import com.nocturne.player.ui.theme.skinIcon
+import com.nocturne.player.ui.theme.skinPanel
+import com.nocturne.player.ui.theme.skinShape
 
 private const val MAX_VIDEO_OFFSET_MS = 10_000L
 private const val VIDEO_OFFSET_STEP_MS = 50L
@@ -87,8 +89,9 @@ internal fun VideoOffsetDialog(
         Column(
             modifier = Modifier
                 .fillMaxWidth(0.88f)
-                .clip(RoundedCornerShape(26.dp))
+                .clip(skinShape(26.dp))
                 .background(SurfaceDark.copy(alpha = 0.96f))
+                .skinPanel(skinShape(26.dp))
                 .padding(horizontal = 22.dp, vertical = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -113,7 +116,7 @@ internal fun VideoOffsetDialog(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center
             ) {
-                OffsetStepButton(Icons.Filled.Add, stringResource(R.string.video_offset_increase)) {
+                OffsetStepButton(skinIcon(Icons.Filled.Add), stringResource(R.string.video_offset_increase)) {
                     updateDraft(draftMs + VIDEO_OFFSET_STEP_MS)
                 }
                 Spacer(Modifier.width(12.dp))
@@ -129,8 +132,9 @@ internal fun VideoOffsetDialog(
                     modifier = Modifier
                         .weight(1f)
                         .height(52.dp)
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(skinShape(14.dp))
                         .background(TextPrimary.copy(alpha = 0.07f))
+                        .skinPanel(skinShape(14.dp))
                         .padding(horizontal = 8.dp, vertical = 14.dp),
                     singleLine = true,
                     textStyle = TextStyle(
@@ -158,7 +162,7 @@ internal fun VideoOffsetDialog(
                     }
                 )
                 Spacer(Modifier.width(12.dp))
-                OffsetStepButton(Icons.Filled.Remove, stringResource(R.string.video_offset_decrease)) {
+                OffsetStepButton(skinIcon(Icons.Filled.Remove), stringResource(R.string.video_offset_decrease)) {
                     updateDraft(draftMs - VIDEO_OFFSET_STEP_MS)
                 }
             }
@@ -194,30 +198,30 @@ internal fun VideoOffsetDialog(
                     text = stringResource(R.string.video_offset_reset),
                     color = TextSecondary,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(skinShape(12.dp))
                         .clickable { updateDraft(0L) }
-                        .padding(horizontal = 14.dp, vertical = 11.dp)
+                        .padding(horizontal = 14.dp, vertical = 14.dp)
                 )
                 Spacer(Modifier.weight(1f))
                 Text(
                     text = stringResource(R.string.action_cancel),
                     color = TextSecondary,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(skinShape(12.dp))
                         .clickable(onClick = onDismiss)
-                        .padding(horizontal = 14.dp, vertical = 11.dp)
+                        .padding(horizontal = 14.dp, vertical = 14.dp)
                 )
                 Text(
                     text = stringResource(R.string.video_offset_apply),
                     color = Accent,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(skinShape(12.dp))
                         .clickable {
                             applyInput()
                             onApply(draftMs.coerceIn(-MAX_VIDEO_OFFSET_MS, MAX_VIDEO_OFFSET_MS))
                         }
-                        .padding(horizontal = 14.dp, vertical = 11.dp)
+                        .padding(horizontal = 14.dp, vertical = 14.dp)
                 )
             }
         }
@@ -234,8 +238,9 @@ private fun OffsetStepButton(
         modifier = Modifier
             .width(48.dp)
             .height(52.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(skinShape(14.dp))
             .background(TextPrimary.copy(alpha = 0.07f))
+            .skinPanel(skinShape(14.dp))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {

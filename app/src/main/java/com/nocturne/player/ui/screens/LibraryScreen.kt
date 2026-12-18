@@ -1,16 +1,25 @@
 package com.nocturne.player.ui.screens
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -29,6 +38,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.layout.size
 import com.nocturne.player.ui.components.liquidGlassSurface
+import java.text.Normalizer
+import java.util.Locale
 
 @Composable
 fun LibraryScreen(
@@ -60,16 +71,39 @@ fun LibraryScreen(
         favoriteTracks.mapTo(HashSet()) { it.itemId }
     }
 
+    val searchTokens = remember(normalizedSearch) {
+        normalizedSearch
+            .split(Regex("\\s+"))
+            .filter { it.isNotBlank() }
+            .map(::normalizeForSearch)
+    }
+
+    var favoritesOnly by remember { mutableStateOf(false) }
+
     val libraryTracks = remember(
         tracks,
-        normalizedSearch,
-        selectedLibrarySection
+        searchTokens,
+        selectedLibrarySection,
+        favoritesOnly,
+        favoriteTrackIds
     ) {
         if (selectedLibrarySection == 0) {
-            tracks.filter {
-                it.title.contains(normalizedSearch, ignoreCase = true) ||
-                it.artist.contains(normalizedSearch, ignoreCase = true) ||
-                it.album.contains(normalizedSearch, ignoreCase = true)
+            tracks.filter { track ->
+                val matchesFavorite = !favoritesOnly ||
+                    track.id.toString() in favoriteTrackIds
+
+                matchesFavorite && matchesSearchTokens(
+                    tokens = searchTokens,
+                    fields = listOf(
+                        track.title,
+                        track.artist,
+                        track.album,
+                        track.albumArtist.orEmpty(),
+                        track.audioFormat.orEmpty(),
+                        track.audioQuality.orEmpty(),
+                        track.year?.toString().orEmpty()
+                    )
+                )
             }
         } else {
             emptyList()
@@ -78,12 +112,15 @@ fun LibraryScreen(
 
     val libraryArtists = remember(
         artists,
-        normalizedSearch,
+        searchTokens,
         selectedLibrarySection
     ) {
         if (selectedLibrarySection == 1) {
             artists.filter {
-                it.name.contains(normalizedSearch, ignoreCase = true)
+                matchesSearchTokens(
+                    tokens = searchTokens,
+                    fields = listOf(it.name)
+                )
             }
         } else {
             emptyList()
@@ -92,13 +129,19 @@ fun LibraryScreen(
 
     val libraryAlbums = remember(
         albums,
-        normalizedSearch,
+        searchTokens,
         selectedLibrarySection
     ) {
         if (selectedLibrarySection == 2) {
             albums.filter {
-                it.title.contains(normalizedSearch, ignoreCase = true) ||
-                it.artist.contains(normalizedSearch, ignoreCase = true)
+                matchesSearchTokens(
+                    tokens = searchTokens,
+                    fields = listOf(
+                        it.title,
+                        it.artist,
+                        it.year?.toString().orEmpty()
+                    )
+                )
             }
         } else {
             emptyList()
@@ -155,7 +198,7 @@ fun LibraryScreen(
                     enabled = !isLoading && hasPermission
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.Refresh,
+                        imageVector = skinIcon(Icons.Filled.Refresh),
                         contentDescription = stringResource(R.string.library_refresh),
                         tint = if (!isLoading && hasPermission) {
                             Accent
@@ -179,7 +222,7 @@ fun LibraryScreen(
                     )
                 },
                 singleLine = true,
-                shape = RoundedCornerShape(16.dp),
+                shape = skinShape(16.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = Accent,
                     unfocusedBorderColor = SurfaceDark,
@@ -205,6 +248,7 @@ fun LibraryScreen(
                         onClick = {
                             onLibrarySectionChange(index)
                         },
+                        shape = if (isPixelSkin) skinShape(12.dp) else ButtonDefaults.textShape,
                         modifier = Modifier.weight(1f)
                     ) {
                         Text(
@@ -214,6 +258,26 @@ fun LibraryScreen(
                             ) Accent else TextSecondary
                         )
                     }
+                }
+            }
+
+            if (selectedLibrarySection == 0) {
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilterPill(
+                        label = stringResource(R.string.library_filter_all),
+                        selected = !favoritesOnly,
+                        onClick = { favoritesOnly = false }
+                    )
+
+                    FilterPill(
+                        label = stringResource(R.string.library_filter_favorites),
+                        selected = favoritesOnly,
+                        onClick = { favoritesOnly = true }
+                    )
                 }
             }
 
@@ -301,10 +365,10 @@ fun LibraryScreen(
                                 )
                             }
                         } else {
-                            items(
+                            itemsIndexed(
                                 items = libraryTracks,
-                                key = { it.id }
-                            ) { track ->
+                                key = { _, track -> track.id }
+                            ) { index, track ->
                                 SongItem(
                                     title = track.title,
                                     artist = track.artist,
@@ -313,7 +377,7 @@ fun LibraryScreen(
                                     onClick = {
                                         onTrackClick(
                                             libraryTracks,
-                                            libraryTracks.indexOf(track)
+                                            index
                                         )
                                     },
                                     format = track.audioFormat,
@@ -434,7 +498,7 @@ fun LibraryScreen(
                         bottom = fabBottomOffset + 24.dp
                     )
                     .size(58.dp),
-                shape = CircleShape,
+                shape = skinCircleShape(),
                 containerColor = Color.Transparent,
                 contentColor = TextPrimary,
                 elevation = FloatingActionButtonDefaults.elevation(
@@ -447,11 +511,12 @@ fun LibraryScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .liquidGlassSurface(CircleShape),
+                        .liquidGlassSurface(skinCircleShape())
+                        .skinPanel(skinCircleShape()),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.Shuffle,
+                        imageVector = skinIcon(Icons.Filled.Shuffle),
                         contentDescription = stringResource(R.string.library_play_random),
                         tint = TextPrimary,
                         modifier = Modifier.size(25.dp)
@@ -459,5 +524,51 @@ fun LibraryScreen(
                 }
             }
         }
+    }
+}
+
+private fun normalizeForSearch(value: String): String {
+    val decomposed = Normalizer.normalize(value, Normalizer.Form.NFD)
+    return decomposed
+        .replace(Regex("\\p{Mn}+"), "")
+        .lowercase(Locale.ROOT)
+}
+
+private fun matchesSearchTokens(
+    tokens: List<String>,
+    fields: List<String>
+): Boolean {
+    if (tokens.isEmpty()) return true
+
+    val haystack = fields.joinToString(" ") { normalizeForSearch(it) }
+    return tokens.all { token -> haystack.contains(token) }
+}
+
+@Composable
+private fun FilterPill(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .clip(skinShape(12.dp))
+            .background(if (selected) Accent else SurfaceDark)
+            .skinPanel(skinShape(12.dp))
+            .selectable(
+                selected = selected,
+                role = Role.Tab,
+                onClick = onClick
+            )
+            .defaultMinSize(minHeight = 48.dp)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            color = if (selected) Color.Black else TextSecondary,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold
+        )
     }
 }

@@ -39,13 +39,19 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.nocturne.player.PlaybackUiState
@@ -132,10 +138,12 @@ fun NavCapsule(
     onPreviousTrack: () -> Unit,
     onNextTrack: () -> Unit,
     onOpenPlayer: () -> Unit,
+    onCoverBoundsChanged: (Rect) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
 
     val showBar = playback.hasMedia && selectedTab != 0
+    val openPlayerLabel = stringResource(R.string.nav_open_player)
 
     Box(
         modifier = modifier
@@ -171,6 +179,7 @@ fun NavCapsule(
                     onPreviousTrack = onPreviousTrack,
                     onNextTrack = onNextTrack,
                     onClick = onOpenPlayer,
+                    onCoverBoundsChanged = onCoverBoundsChanged,
                     modifier = Modifier.padding(horizontal = 22.dp)
                 )
 
@@ -180,7 +189,7 @@ fun NavCapsule(
 
             Row(
                 modifier = Modifier
-               .liquidGlassSurface(CircleShape)
+               .liquidGlassSurface(skinCircleShape())
                     .padding(6.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
@@ -225,15 +234,21 @@ fun NavCapsule(
                            }
                            .then(
                                if (showOrb) {
-                                   Modifier.clickable(
-                                       interactionSource = null,
-                                       indication = null,
-                                       onClick = onOpenPlayer
-                                   )
+                                   Modifier
+                                       .semantics {
+                                           contentDescription = openPlayerLabel
+                                       }
+                                       .clickable(
+                                           interactionSource = null,
+                                           indication = null,
+                                           role = Role.Button,
+                                           onClick = onOpenPlayer
+                                       )
                                } else {
                                    Modifier.clickable(
                                        interactionSource = null,
                                        indication = null,
+                                       role = Role.Tab,
                                        onClick = { onTabClick(index) }
                                    )
                                }
@@ -253,11 +268,12 @@ fun NavCapsule(
                                         0f
                                     }
                                 },
+                                onBoundsChanged = onCoverBoundsChanged,
                                 modifier = Modifier.size(48.dp)
                             )
                         } else {
                             Icon(
-                                imageVector = icon,
+                                imageVector = skinIcon(icon),
                                 contentDescription = stringResource(tabLabelRes[index]),
                                 tint = if (selected) SecondaryAccent else TextSecondary,
                                 modifier = Modifier.size(26.dp)

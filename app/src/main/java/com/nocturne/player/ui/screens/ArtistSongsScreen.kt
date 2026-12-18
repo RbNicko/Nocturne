@@ -81,7 +81,7 @@ fun ArtistSongsScreen(
 
             IconButton(onClick = onBack) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    imageVector = skinIcon(Icons.AutoMirrored.Filled.ArrowBack),
                     contentDescription = stringResource(R.string.action_back),
                     tint = TextPrimary
                 )
@@ -145,7 +145,7 @@ fun ArtistSongsScreen(
                         )
 
                         Icon(
-                            imageVector = Icons.Default.KeyboardArrowDown,
+                            imageVector = skinIcon(Icons.Default.KeyboardArrowDown),
                             contentDescription = stringResource(R.string.organize_change),
                             tint = TextSecondary
                         )

@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -29,6 +28,9 @@ import com.nocturne.player.ui.theme.Accent
 import com.nocturne.player.ui.theme.SurfaceDark
 import com.nocturne.player.ui.theme.TextPrimary
 import com.nocturne.player.ui.theme.TextSecondary
+import com.nocturne.player.ui.theme.isPixelSkin
+import com.nocturne.player.ui.theme.skinPanel
+import com.nocturne.player.ui.theme.skinShape
 
 @Composable
 internal fun TopTrackCard(
@@ -40,8 +42,9 @@ internal fun TopTrackCard(
         modifier = Modifier
             .width(cardWidth)
             .height(176.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(skinShape(14.dp))
             .background(SurfaceDark)
+            .skinPanel(skinShape(14.dp))
     ) {
         AlbumArt(
             artworkUri = rankedTrack.track.uri,
@@ -72,7 +75,10 @@ internal fun TopTrackCard(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(10.dp)
+                .padding(
+                    horizontal = if (isPixelSkin) 12.dp else 10.dp,
+                    vertical = 10.dp
+                )
         ) {
             Text(
                 text = "#$rank",

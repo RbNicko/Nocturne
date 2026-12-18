@@ -163,6 +163,29 @@ class PlaybackController(
         }
     }
 
+    fun moveQueueItem(index: Int, targetIndex: Int) {
+        val player = controller ?: return
+
+        if (player.shuffleModeEnabled) return
+
+        val current = player.currentMediaItemIndex
+        val last = player.mediaItemCount - 1
+
+        if (current < 0 || last <= current) return
+        if (index <= current || index > last) return
+
+        val target = targetIndex.coerceIn(current + 1, last)
+
+        if (index != target) {
+            player.moveMediaItem(index, target)
+        }
+    }
+
+    fun hasMedia(): Boolean {
+        val player = controller ?: return false
+        return player.currentMediaItem != null || player.mediaItemCount > 0
+    }
+
     fun currentPosition(): Long =
         (controller?.currentPosition ?: 0L).coerceAtLeast(0L)
 
@@ -174,26 +197,45 @@ class PlaybackController(
         val player = controller ?: return
         if (tracks.isEmpty()) return
 
-        val mediaItems = tracks.map { track ->
-            MediaItem.Builder()
-                .setMediaId(track.id.toString())
-                .setUri(track.uri)
-                .setMediaMetadata(
-                    MediaMetadata.Builder()
-                        .setTitle(track.title)
-                        .setArtist(track.artist)
-                        .setAlbumTitle(track.album)
-                        .setDurationMs(track.duration)
-                        .build()
-                )
-                .build()
-        }
+        val mediaItems = tracks.map(::toMediaItem)
 
         player.setMediaItems(mediaItems, startIndex, 0L)
         player.shuffleModeEnabled = shuffle
         player.prepare()
         player.play()
     }
+
+    fun restoreTracks(
+        tracks: List<AudioTrack>,
+        startIndex: Int,
+        positionMs: Long
+    ) {
+        val player = controller ?: return
+        if (tracks.isEmpty() || startIndex !in tracks.indices) return
+
+        val mediaItems = tracks.map(::toMediaItem)
+
+        player.setMediaItems(
+            mediaItems,
+            startIndex,
+            positionMs.coerceAtLeast(0L)
+        )
+        player.prepare()
+    }
+
+    private fun toMediaItem(track: AudioTrack): MediaItem =
+        MediaItem.Builder()
+            .setMediaId(track.id.toString())
+            .setUri(track.uri)
+            .setMediaMetadata(
+                MediaMetadata.Builder()
+                    .setTitle(track.title)
+                    .setArtist(track.artist)
+                    .setAlbumTitle(track.album)
+                    .setDurationMs(track.duration)
+                    .build()
+            )
+            .build()
 
     fun play() {
         controller?.play()

@@ -37,6 +37,7 @@ fun SongItem(
     onMoreClick: (() -> Unit)? = null
 ) {
 
+    val thumbShape = skinShape(13.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -48,8 +49,9 @@ fun SongItem(
         Box(
             modifier = Modifier
                 .size(54.dp)
-                .clip(RoundedCornerShape(13.dp))
-                .background(SurfaceDark),
+                .clip(thumbShape)
+                .background(SurfaceDark)
+                .skinPanel(thumbShape),
             contentAlignment = Alignment.Center
         ) {
 
@@ -112,9 +114,9 @@ fun SongItem(
             ) {
                 Icon(
                     imageVector = if (isFavorite) {
-                        Icons.Filled.Favorite
+                        skinIcon(Icons.Filled.Favorite)
                     } else {
-                        Icons.Filled.FavoriteBorder
+                        skinIcon(Icons.Filled.FavoriteBorder)
                     },
                     contentDescription = if (isFavorite) {
                         stringResource(R.string.favorite_remove)
@@ -130,7 +132,7 @@ fun SongItem(
             onClick = { onMoreClick?.invoke() }
         ) {
             Icon(
-                imageVector = Icons.Filled.MoreVert,
+                imageVector = skinIcon(Icons.Filled.MoreVert),
                 contentDescription = stringResource(R.string.action_more_options),
                 tint = TextSecondary
             )

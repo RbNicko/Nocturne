@@ -19,6 +19,9 @@ interface DailyPlayStatsDao {
         stats: DailyPlayStatsEntity
     )
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertStats(stats: List<DailyPlayStatsEntity>)
+
     @Query("""
         UPDATE daily_play_stats
         SET playCount = playCount + 1
@@ -80,4 +83,7 @@ interface DailyPlayStatsDao {
     suspend fun getLatestRecordedDate(
         currentDate: String
     ): String?
+
+    @Query("SELECT * FROM daily_play_stats")
+    suspend fun getAllStats(): List<DailyPlayStatsEntity>
 }

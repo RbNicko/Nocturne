@@ -131,7 +131,7 @@ fun AlbumDetailScreen(
                         .padding(start = 12.dp, top = 36.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        imageVector = skinIcon(Icons.AutoMirrored.Filled.ArrowBack),
                         contentDescription = stringResource(R.string.action_back),
                         tint = TextPrimary
                     )
@@ -147,7 +147,7 @@ fun AlbumDetailScreen(
                         onClick = { showTextColorMenu = true }
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.MoreVert,
+                            imageVector = skinIcon(Icons.Filled.MoreVert),
                             contentDescription = stringResource(R.string.album_color_options),
                             tint = TextPrimary
                         )
@@ -267,14 +267,14 @@ fun AlbumDetailScreen(
         FilledIconButton(
             onClick = onShuffle,
             modifier = Modifier.size(48.dp),
-            shape = CircleShape,
+            shape = skinCircleShape(),
             colors = IconButtonDefaults.filledIconButtonColors(
                 containerColor = SurfaceDark,
                 contentColor = TextPrimary
             )
         ) {
             Icon(
-                imageVector = Icons.Filled.Shuffle,
+                imageVector = skinIcon(Icons.Filled.Shuffle),
                 contentDescription = stringResource(R.string.album_shuffle),
                 modifier = Modifier.size(23.dp)
             )
@@ -286,14 +286,14 @@ fun AlbumDetailScreen(
         FilledIconButton(
             onClick = onPlay,
             modifier = Modifier.size(60.dp),
-            shape = CircleShape,
+            shape = skinCircleShape(),
             colors = IconButtonDefaults.filledIconButtonColors(
                 containerColor = TextPrimary,
                 contentColor = Background
             )
         ) {
             Icon(
-                imageVector = Icons.Filled.PlayArrow,
+                imageVector = skinIcon(Icons.Filled.PlayArrow),
                 contentDescription = stringResource(R.string.album_play),
                 modifier = Modifier.size(32.dp)
             )
@@ -305,7 +305,7 @@ fun AlbumDetailScreen(
         FilledIconButton(
             onClick = onFavorite,
             modifier = Modifier.size(48.dp),
-            shape = CircleShape,
+            shape = skinCircleShape(),
             colors = IconButtonDefaults.filledIconButtonColors(
                 containerColor = SurfaceDark,
                 contentColor = TextPrimary
@@ -313,9 +313,9 @@ fun AlbumDetailScreen(
         ) {
             Icon(
                 imageVector = if (isFavorite) {
-                    Icons.Filled.Favorite
+                    skinIcon(Icons.Filled.Favorite)
                 } else {
-                    Icons.Filled.FavoriteBorder
+                    skinIcon(Icons.Filled.FavoriteBorder)
                 },
                 contentDescription = stringResource(R.string.album_favorite),
                 modifier = Modifier.size(23.dp)
@@ -406,10 +406,11 @@ fun AlbumDetailScreen(
                         OutlinedButton(
                             onClick = onImportMotionArtwork,
                             modifier = Modifier.fillMaxWidth(),
+                            shape = if (isPixelSkin) skinShape(12.dp) else ButtonDefaults.outlinedShape,
                             enabled = !isMotionArtworkLoading
                         ) {
                             Icon(
-                                imageVector = Icons.Filled.Add,
+                                imageVector = skinIcon(Icons.Filled.Add),
                                 contentDescription = null
                             )
 
@@ -476,7 +477,7 @@ fun AlbumDetailScreen(
                                         }
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Filled.Delete,
+                                            imageVector = skinIcon(Icons.Filled.Delete),
                                             contentDescription = stringResource(R.string.album_delete_animation),
                                             tint = TextSecondary
                                         )

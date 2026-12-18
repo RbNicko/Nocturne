@@ -95,7 +95,10 @@ sealed interface LyricsUiState {
     data object Idle : LyricsUiState
     data object Loading : LyricsUiState
     data class Found(val lyrics: Lyrics) : LyricsUiState
-    data class NotFound(val onlineDisabled: Boolean) : LyricsUiState
+    data class NotFound(
+        val onlineDisabled: Boolean,
+        val onlineError: Boolean = false
+    ) : LyricsUiState
 }
 
 

@@ -101,7 +101,7 @@ fun ArtistDetailScreen(
                         .padding(12.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        imageVector = skinIcon(Icons.AutoMirrored.Filled.ArrowBack),
                         contentDescription = stringResource(R.string.action_back),
                         tint = TextPrimary
                     )
@@ -112,15 +112,17 @@ fun ArtistDetailScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .offset(y = (-30).dp),
+                        .offset(y = (-30).dp)
+                        .padding(horizontal = if (isPixelSkin) 22.dp else 0.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
 
                     Box(
                         modifier = Modifier
                             .size(78.dp)
-                            .clip(CircleShape)
-                            .background(Accent),
+                            .clip(skinCircleShape())
+                            .background(Accent)
+                            .skinPanel(skinCircleShape()),
                         contentAlignment = Alignment.Center
                     ) {
 
@@ -140,7 +142,8 @@ fun ArtistDetailScreen(
                         text = artist.name,
                         color = TextPrimary,
                         fontSize = 24.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        textAlign = if (isPixelSkin) TextAlign.Center else null
                     )
 
                     Spacer(modifier = Modifier.height(8.dp))
@@ -149,7 +152,8 @@ fun ArtistDetailScreen(
                     Text(
                         text = stringResource(R.string.artist_info_soon),
                         color = TextSecondary,
-                        fontSize = 13.sp
+                        fontSize = 13.sp,
+                        textAlign = if (isPixelSkin) TextAlign.Center else null
                     )
 
                     Spacer(modifier = Modifier.height(8.dp))
@@ -162,7 +166,8 @@ fun ArtistDetailScreen(
                             artist.albumCount
                         ),
                         color = TextSecondary,
-                        fontSize = 12.sp
+                        fontSize = 12.sp,
+                        textAlign = if (isPixelSkin) TextAlign.Center else null
                     )
                 }
 
@@ -260,8 +265,9 @@ fun ArtistDetailScreen(
                                    modifier = Modifier
                                        .fillMaxWidth()
                                        .aspectRatio(1f)
-                                       .clip(RoundedCornerShape(16.dp))
+                                       .clip(skinShape(16.dp))
                                        .background(SurfaceDark)
+                                       .skinPanel(skinShape(16.dp))
                                ) {
                                    AlbumArt(
                                        artworkUri = album.tracks.firstOrNull()?.uri,

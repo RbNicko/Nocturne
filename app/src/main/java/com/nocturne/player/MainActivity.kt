@@ -11,23 +11,32 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
@@ -35,10 +44,21 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import com.nocturne.player.data.AlbumInfo
+import com.nocturne.player.data.ArtistInfo
 import com.nocturne.player.data.AudioQualityInfo
+import com.nocturne.player.data.LibraryOrganizer
 import com.nocturne.player.data.AudioQualityReader
+import com.nocturne.player.ui.components.AlbumArt
 import com.nocturne.player.ui.components.NavCapsule
 import com.nocturne.player.ui.components.rememberCapsuleScrollState
 import com.nocturne.player.ui.screens.AlbumDetailScreen
@@ -51,6 +71,32 @@ import com.nocturne.player.ui.screens.PlayerScreen
 import com.nocturne.player.ui.screens.SettingsScreen
 import com.nocturne.player.ui.theme.*
 import androidx.compose.ui.platform.LocalDensity
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+private sealed interface AppDestination {
+    val depth: Int
+
+    data class Album(val album: AlbumInfo) : AppDestination {
+        override val depth: Int get() = 2
+    }
+
+    data class ArtistSongs(val artist: ArtistInfo) : AppDestination {
+        override val depth: Int get() = 2
+    }
+
+    data class Artist(val artist: ArtistInfo) : AppDestination {
+        override val depth: Int get() = 1
+    }
+
+    object ExcludedFolders : AppDestination {
+        override val depth: Int get() = 1
+    }
+
+    data class Tab(val index: Int) : AppDestination {
+        override val depth: Int get() = 0
+    }
+}
 
 class MainActivity : ComponentActivity() {
 
@@ -83,6 +129,11 @@ fun NocturneApp(vm: NocturneViewModel) {
 
     val capsuleState = rememberCapsuleScrollState()
 
+    var playerDragY by remember { mutableFloatStateOf(0f) }
+    var targetCoverRect by remember { mutableStateOf<Rect?>(null) }
+    var coverMorph by remember { mutableStateOf<CoverMorph?>(null) }
+    var wasShowingPlayer by remember { mutableStateOf(false) }
+
     val favoriteTracks by vm.favoriteTracks.collectAsState()
     val recentTracks by vm.recentTracks.collectAsState()
     val favoriteAlbums by vm.favoriteAlbums.collectAsState()
@@ -99,11 +150,36 @@ fun NocturneApp(vm: NocturneViewModel) {
     val selectedArtist = vm.selectedArtist
     val selectedAlbum = vm.selectedAlbum
 
+    val destination: AppDestination = when {
+        selectedAlbum != null -> AppDestination.Album(selectedAlbum)
+        selectedArtist != null && vm.showArtistSongs -> AppDestination.ArtistSongs(selectedArtist)
+        selectedArtist != null -> AppDestination.Artist(selectedArtist)
+        vm.selectedTab == 2 && vm.showExcludedFolders -> AppDestination.ExcludedFolders
+        else -> AppDestination.Tab(vm.selectedTab)
+    }
+
     val currentTrack = remember(playback.mediaId, vm.tracks) {
         vm.tracks.firstOrNull { it.id.toString() == playback.mediaId }
     }
 
     val context = LocalContext.current
+
+    val mainArtistName = remember(currentTrack) {
+        currentTrack?.let { LibraryOrganizer.getMainArtist(it) }
+    }
+    val artistTarget = remember(mainArtistName, vm.artists) {
+        mainArtistName?.let { name ->
+            vm.artists.firstOrNull { it.name.equals(name, ignoreCase = true) }
+        }
+    }
+    val albumTarget = remember(currentTrack, mainArtistName, vm.albums) {
+        currentTrack?.let { track ->
+            vm.albums.firstOrNull { album ->
+                album.title.equals(track.album, ignoreCase = true) &&
+                    album.artist.equals(mainArtistName, ignoreCase = true)
+            }
+        }
+    }
 
     val qualityInfo by produceState<AudioQualityInfo?>(
         initialValue = null,
@@ -123,8 +199,8 @@ fun NocturneApp(vm: NocturneViewModel) {
 
     val qualityLabel = qualityInfo?.shortLabel(context) ?: fallbackQualityLabel
 
-    val currentIsFavorite = favoriteTracks.any {
-        it.itemId == playback.mediaId
+    val currentIsFavorite = remember(playback.mediaId, favoriteTracks) {
+        favoriteTracks.any { it.itemId == playback.mediaId }
     }
 
     val permissionLauncher =
@@ -272,6 +348,32 @@ fun NocturneApp(vm: NocturneViewModel) {
         capsuleState.show()
     }
 
+    LaunchedEffect(vm.showPlayer) {
+        if (vm.showPlayer) {
+            playerDragY = 0f
+            coverMorph = null
+            wasShowingPlayer = true
+        } else if (wasShowingPlayer) {
+            wasShowingPlayer = false
+            val target = targetCoverRect
+            if (target != null && target.width > 0f) {
+                coverMorph = CoverMorph(
+                    artworkUri = playback.artworkUri,
+                    startDragY = playerDragY,
+                    target = target
+                )
+            }
+        }
+    }
+
+    val currentTextStyle = LocalTextStyle.current
+    CompositionLocalProvider(
+        LocalTextStyle provides if (isPixelSkin) {
+            currentTextStyle.copy(fontFamily = PixelFontFamily)
+        } else {
+            currentTextStyle
+        }
+    ) {
     MaterialTheme(
         colorScheme = darkColorScheme(
             background = Background,
@@ -293,158 +395,161 @@ fun NocturneApp(vm: NocturneViewModel) {
             ) {
 
 
-                if (selectedAlbum != null) {
-
-                    AlbumDetailScreen(
-                        album = selectedAlbum,
-                        onBack = { vm.closeAlbum() },
-                        onShuffle = { vm.playSelectedAlbum(shuffle = true) },
-                        onPlay = { vm.playSelectedAlbum(shuffle = false) },
-                        onFavorite = { vm.toggleAlbumFavorite(selectedAlbum) },
-                        isFavorite = favoriteAlbums.any {
-                            it.itemId == vm.albumFavoriteId(selectedAlbum)
-                        },
-                        onPlayTrack = { index ->
-                            vm.playTracks(selectedAlbum.tracks, index)
-                        },
-                        isTrackFavorite = { track ->
-                            favoriteTracks.any { it.itemId == track.id.toString() }
-                        },
-                        onTrackFavorite = { track ->
-                            vm.toggleTrackFavorite(track)
-                        },
-                        motionArtworkItems = vm.motionArtworkItems,
-                        isMotionArtworkLoading = vm.isMotionArtworkLoading,
-                        motionArtworkImportError = vm.motionArtworkImportError,
-                        onImportMotionArtwork = {
-                            motionArtworkPickerLauncher.launch(
-                                arrayOf("image/gif", "video/mp4", "video/webm")
-                            )
-                        },
-                        onSetPrimaryMotionArtwork = { id ->
-                            vm.setPrimaryMotionArtwork(id, selectedAlbum)
-                        },
-                        onDeleteMotionArtwork = { id ->
-                            vm.deleteMotionArtwork(id, selectedAlbum)
-                        },
-                        modifier = Modifier
-                    )
-
-                } else if (selectedArtist != null && vm.showArtistSongs) {
-
-                    ArtistSongsScreen(
-                        artist = selectedArtist,
-                        tracks = vm.tracks,
-                        onBack = { vm.closeArtistSongs() },
-                        modifier = Modifier.padding(padding)
-                    )
-
-                } else if (selectedArtist != null) {
-
-                    ArtistDetailScreen(
-                        artist = selectedArtist,
-                        tracks = vm.tracks,
-                        listState = artistDetailListState,
-                        albums = vm.albums,
-                        onBack = { vm.closeArtist() },
-                        onViewMore = { vm.openArtistSongs() },
-                        onTrackClick = { list, index ->
-                            vm.playTracks(list, index)
-                        },
-                        isTrackFavorite = { track ->
-                            favoriteTracks.any { it.itemId == track.id.toString() }
-                        },
-                        onTrackFavoriteClick = { track ->
-                            vm.toggleTrackFavorite(track)
-                        },
-                        onAlbumClick = { album -> vm.openAlbum(album) },
-                        modifier = Modifier.padding(padding)
-                    )
-
-                } else {
-
-                    when (vm.selectedTab) {
-
-                        0 -> HomeScreen(
-                            topTracks = vm.topTracks,
-                            recentTracks = recentTracks,
-                            onRecentTrackClick = { list, index ->
-                                vm.playTracks(list, index)
+                AnimatedContent(
+                    targetState = destination,
+                    transitionSpec = {
+                        val initial = initialState
+                        val target = targetState
+                        when {
+                            target.depth > initial.depth -> pushForwardTransform()
+                            target.depth < initial.depth -> pushBackTransform()
+                            initial is AppDestination.Tab && target is AppDestination.Tab ->
+                                lateralTransform(forward = target.index > initial.index)
+                            else -> fadeThroughTransform()
+                        }
+                    },
+                    label = "appScreen",
+                    modifier = Modifier.fillMaxSize()
+                ) { dest ->
+                    when (dest) {
+                        is AppDestination.Album -> AlbumDetailScreen(
+                            album = dest.album,
+                            onBack = { vm.closeAlbum() },
+                            onShuffle = { vm.playSelectedAlbum(shuffle = true) },
+                            onPlay = { vm.playSelectedAlbum(shuffle = false) },
+                            onFavorite = { vm.toggleAlbumFavorite(dest.album) },
+                            isFavorite = favoriteAlbums.any {
+                                it.itemId == vm.albumFavoriteId(dest.album)
                             },
-                            albums = homeAlbumHighlights,
-                            artists = homeArtistHighlights,
-                            onAlbumClick = { vm.openAlbum(it) },
-                            onArtistClick = { vm.openArtist(it) },
-                            selectedTopPeriod = vm.selectedTopPeriod,
-                            onTopPeriodChange = { vm.selectTopPeriod(it) },
-                            isTopLoading = vm.isTopLoading,
-                            selectedPlaybackPeriod = vm.selectedPlaybackPeriod,
-                            playbackTimeDistribution = vm.playbackTimeDistribution,
-                            onPlaybackPeriodChange = { vm.selectPlaybackPeriod(it) },
+                            onPlayTrack = { index ->
+                                vm.playTracks(dest.album.tracks, index)
+                            },
+                            isTrackFavorite = { track ->
+                                favoriteTracks.any { it.itemId == track.id.toString() }
+                            },
+                            onTrackFavorite = { track ->
+                                vm.toggleTrackFavorite(track)
+                            },
+                            motionArtworkItems = vm.motionArtworkItems,
+                            isMotionArtworkLoading = vm.isMotionArtworkLoading,
+                            motionArtworkImportError = vm.motionArtworkImportError,
+                            onImportMotionArtwork = {
+                                motionArtworkPickerLauncher.launch(
+                                    arrayOf("image/gif", "video/mp4", "video/webm")
+                                )
+                            },
+                            onSetPrimaryMotionArtwork = { id ->
+                                vm.setPrimaryMotionArtwork(id, dest.album)
+                            },
+                            onDeleteMotionArtwork = { id ->
+                                vm.deleteMotionArtwork(id, dest.album)
+                            },
+                            modifier = Modifier
+                        )
+
+                        is AppDestination.ArtistSongs -> ArtistSongsScreen(
+                            artist = dest.artist,
+                            tracks = vm.tracks,
+                            onBack = { vm.closeArtistSongs() },
                             modifier = Modifier.padding(padding)
                         )
 
-                        1 -> LibraryScreen(
+                        is AppDestination.Artist -> ArtistDetailScreen(
+                            artist = dest.artist,
                             tracks = vm.tracks,
-                            listState = libraryListState,
-                            artists = vm.artists,
+                            listState = artistDetailListState,
                             albums = vm.albums,
-                            favoriteTracks = favoriteTracks,
-                            onTrackFavoriteClick = { track ->
-                                vm.toggleTrackFavorite(track)
-                            },
+                            onBack = { vm.closeArtist() },
+                            onViewMore = { vm.openArtistSongs() },
                             onTrackClick = { list, index ->
                                 vm.playTracks(list, index)
                             },
-                            onShuffleClick = { list ->
-                                vm.playTracks(
-                                    tracks = list,
-                                    startIndex = list.indices.random(),
-                                    shuffle = true
-                                )
+                            isTrackFavorite = { track ->
+                                favoriteTracks.any { it.itemId == track.id.toString() }
                             },
-                            fabBottomOffset = with(LocalDensity.current) {
-                                (capsuleState.heightPx - capsuleState.hiddenPx).toDp()
+                            onTrackFavoriteClick = { track ->
+                                vm.toggleTrackFavorite(track)
                             },
-                            onArtistClick = { artist ->
-                                vm.openArtist(artist)
-                            },
-                            onAlbumClick = { album ->
-                                vm.openAlbum(album)
-                            },
-                            isLoading = vm.isLoading,
-                            hasPermission = vm.hasPermission,
-                            searchText = vm.searchText,
-                            onSearchTextChange = { vm.updateSearchText(it) },
-                            selectedLibrarySection = vm.selectedLibrarySection,
-                            onLibrarySectionChange = {
-                                vm.selectLibrarySection(it)
-                            },
-                            onRequestPermission = {
-                                permissionLauncher.launch(vm.audioPermission)
-                            },
-                            onRefreshLibrary = { vm.refreshLibrary() },
+                            onAlbumClick = { album -> vm.openAlbum(album) },
                             modifier = Modifier.padding(padding)
                         )
 
+                        AppDestination.ExcludedFolders -> ExcludedFoldersScreen(
+                            folders = vm.excludedFolders.sorted(),
+                            onBack = { vm.closeExcludedFolders() },
+                            onFolderPicked = { uri ->
+                                vm.addExcludedFolder(uri)
+                            },
+                            onRemoveFolder = { folder ->
+                                vm.removeExcludedFolder(folder)
+                            },
+                            modifier = Modifier.padding(padding)
+                        )
 
-                        2 -> if (vm.showExcludedFolders) {
-
-                            ExcludedFoldersScreen(
-                                folders = vm.excludedFolders.sorted(),
-                                onBack = { vm.closeExcludedFolders() },
-                                onFolderPicked = { uri ->
-                                    vm.addExcludedFolder(uri)
+                        is AppDestination.Tab -> when (dest.index) {
+                            0 -> HomeScreen(
+                                topTracks = vm.topTracks,
+                                recentTracks = recentTracks,
+                                onRecentTrackClick = { list, index ->
+                                    vm.playTracks(list, index)
                                 },
-                                onRemoveFolder = { folder ->
-                                    vm.removeExcludedFolder(folder)
-                                },
+                                albums = homeAlbumHighlights,
+                                artists = homeArtistHighlights,
+                                onAlbumClick = { vm.openAlbum(it) },
+                                onArtistClick = { vm.openArtist(it) },
+                                selectedTopPeriod = vm.selectedTopPeriod,
+                                onTopPeriodChange = { vm.selectTopPeriod(it) },
+                                isTopLoading = vm.isTopLoading,
+                                selectedPlaybackPeriod = vm.selectedPlaybackPeriod,
+                                playbackTimeDistribution = vm.playbackTimeDistribution,
+                                onPlaybackPeriodChange = { vm.selectPlaybackPeriod(it) },
                                 modifier = Modifier.padding(padding)
                             )
 
-                        } else {
+                            1 -> LibraryScreen(
+                                tracks = vm.tracks,
+                                listState = libraryListState,
+                                artists = vm.artists,
+                                albums = vm.albums,
+                                favoriteTracks = favoriteTracks,
+                                onTrackFavoriteClick = { track ->
+                                    vm.toggleTrackFavorite(track)
+                                },
+                                onTrackClick = { list, index ->
+                                    vm.playTracks(list, index)
+                                },
+                                onShuffleClick = { list ->
+                                    vm.playTracks(
+                                        tracks = list,
+                                        startIndex = list.indices.random(),
+                                        shuffle = true
+                                    )
+                                },
+                                fabBottomOffset = with(LocalDensity.current) {
+                                    (capsuleState.heightPx - capsuleState.hiddenPx).toDp()
+                                },
+                                onArtistClick = { artist ->
+                                    vm.openArtist(artist)
+                                },
+                                onAlbumClick = { album ->
+                                    vm.openAlbum(album)
+                                },
+                                isLoading = vm.isLoading,
+                                hasPermission = vm.hasPermission,
+                                searchText = vm.searchText,
+                                onSearchTextChange = { vm.updateSearchText(it) },
+                                selectedLibrarySection = vm.selectedLibrarySection,
+                                onLibrarySectionChange = {
+                                    vm.selectLibrarySection(it)
+                                },
+                                onRequestPermission = {
+                                    permissionLauncher.launch(vm.audioPermission)
+                                },
+                                onRefreshLibrary = { vm.refreshLibrary() },
+                                modifier = Modifier.padding(padding)
+                            )
 
-                            SettingsScreen(
+                            else -> SettingsScreen(
                                 excludedFoldersCount = vm.excludedFolders.size,
                                 onOpenExcludedFolders = {
                                     vm.openExcludedFolders()
@@ -471,9 +576,19 @@ fun NocturneApp(vm: NocturneViewModel) {
                                 onSecondaryAccentColorChange = {
                                     vm.updateSecondaryAccentColorPreference(it)
                                 },
+                                useCoverPalette = vm.useCoverPalette,
+                                onUseCoverPaletteChange = {
+                                    vm.updateCoverPalettePreference(it)
+                                },
+                                appSkin = vm.appSkin,
+                                onAppSkinChange = { vm.updateAppSkinPreference(it) },
                                 musicLibrarySizeBytes = vm.musicLibrarySizeBytes,
                                 appCacheSizeBytes = vm.appCacheSizeBytes,
                                 totalDeviceStorageBytes = vm.totalDeviceStorageBytes,
+                                backupMessage = vm.backupMessage,
+                                onExportBackup = { uri -> vm.exportBackup(uri) },
+                                onImportBackup = { uri -> vm.importBackup(uri) },
+                                onDismissBackupMessage = { vm.dismissBackupMessage() },
                                 modifier = Modifier.padding(padding)
                             )
                         }
@@ -502,6 +617,7 @@ fun NocturneApp(vm: NocturneViewModel) {
                         onPreviousTrack = { vm.previousTrack() },
                         onNextTrack = { vm.nextTrack() },
                         onOpenPlayer = { vm.openPlayer() },
+                        onCoverBoundsChanged = { targetCoverRect = it },
                         modifier = Modifier.align(Alignment.BottomCenter)
                     )
                 }
@@ -509,18 +625,49 @@ fun NocturneApp(vm: NocturneViewModel) {
 
                 AnimatedVisibility(
                     visible = vm.showPlayer,
-                    enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
-                    exit = slideOutVertically(targetOffsetY = { it }) + fadeOut()
+                    enter = slideInVertically(
+                        animationSpec = tween(
+                            durationMillis = Motion.SCREEN_ENTER_MS,
+                            easing = Motion.Emphasized
+                        ),
+                        initialOffsetY = { it }
+                    ) + fadeIn(tween(durationMillis = Motion.FADE_IN_MS)),
+                    exit = slideOutVertically(
+                        animationSpec = tween(
+                            durationMillis = Motion.SCREEN_EXIT_MS,
+                            easing = Motion.Emphasized
+                        ),
+                        targetOffsetY = { it }
+                    ) + fadeOut(tween(durationMillis = Motion.FADE_OUT_MS))
                 ) {
 
                     PlayerScreen(
                         playback = playback,
+                        currentTrack = currentTrack,
+                        canGoToArtist = artistTarget != null,
+                        canGoToAlbum = albumTarget != null,
+                        onGoToArtist = {
+                            artistTarget?.let { artist ->
+                                vm.closePlayer()
+                                vm.closeAlbum()
+                                vm.openArtist(artist)
+                            }
+                        },
+                        onGoToAlbum = {
+                            albumTarget?.let { album ->
+                                vm.closePlayer()
+                                vm.closeArtist()
+                                vm.openAlbum(album)
+                            }
+                        },
                         currentMotionArtwork = vm.currentMotionArtwork,
                         motionArtworkHlsState = vm.motionArtworkHlsState,
                         positionMs = { vm.positionMs },
                         qualityLabel = qualityLabel,
                         qualityInfo = qualityInfo,
                         isFavorite = currentIsFavorite,
+                        closing = coverMorph != null,
+                        onDragOffsetChange = { playerDragY = it },
                         onClose = { vm.closePlayer() },
                         onTogglePlayPause = { vm.togglePlayPause() },
                         onNext = { vm.nextTrack() },
@@ -542,6 +689,9 @@ fun NocturneApp(vm: NocturneViewModel) {
                         onPlayQueueItem = { vm.playQueueItem(it) },
                         onRemoveQueueItem = { vm.removeQueueItem(it) },
                         onPlayNextQueueItem = { vm.moveQueueItemNext(it) },
+                        onMoveQueueItem = { index, targetIndex ->
+                            vm.moveQueueItem(index, targetIndex)
+                        },
                         lyricsState = vm.lyricsState,
                         miniLyricsPreviewEnabled = vm.miniLyricsPreviewEnabled,
                         lyricsAnimationSettings = vm.lyricsAnimationSettings,
@@ -571,9 +721,93 @@ fun NocturneApp(vm: NocturneViewModel) {
                             videoMode = false
                         },
                         onRequestLyrics = { vm.loadLyrics() },
-                        onRetryLyrics = { vm.retryLyrics() }
+                        onRetryLyrics = { vm.retryLyrics() },
+                        sleepTimerRemainingMs = vm.sleepTimerRemainingMs,
+                        onSetSleepTimer = { minutes -> vm.setSleepTimer(minutes) }
                     )
                 }
+
+                coverMorph?.let { morph ->
+                    CoverMorphOverlay(
+                        morph = morph,
+                        onFinished = { coverMorph = null }
+                    )
+                }
+            }
+        }
+    }
+    }
+}
+
+private data class CoverMorph(
+    val artworkUri: Uri?,
+    val startDragY: Float,
+    val target: Rect
+)
+
+@Composable
+private fun CoverMorphOverlay(
+    morph: CoverMorph,
+    onFinished: () -> Unit
+) {
+    val progress = remember { Animatable(0f) }
+    var rootSize by remember { mutableStateOf(IntSize.Zero) }
+    val density = LocalDensity.current
+
+    LaunchedEffect(morph) {
+        progress.snapTo(0f)
+        progress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(
+                durationMillis = Motion.SCREEN_EXIT_MS + 80,
+                easing = Motion.Emphasized
+            )
+        )
+        onFinished()
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .onSizeChanged { rootSize = it }
+    ) {
+        val w = rootSize.width.toFloat()
+        val h = rootSize.height.toFloat()
+        val targetSize = morph.target.width
+
+        if (w > 0f && h > 0f && targetSize > 0f) {
+            val p = progress.value
+            val startSize = max(w, h)
+            val size = startSize + (targetSize - startSize) * p
+            val startCx = w / 2f
+            val startCy = h / 2f + morph.startDragY
+            val cx = startCx + (morph.target.center.x - startCx) * p
+            val cy = startCy + (morph.target.center.y - startCy) * p
+            val scale = size / targetSize
+
+            Box(
+                modifier = Modifier
+                    .offset {
+                        IntOffset(
+                            morph.target.left.roundToInt(),
+                            morph.target.top.roundToInt()
+                        )
+                    }
+                    .size(with(density) { targetSize.toDp() })
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                        translationX = cx - morph.target.center.x
+                        translationY = cy - morph.target.center.y
+                    }
+                    .clip(CircleShape)
+                    .background(SurfaceDark)
+            ) {
+                AlbumArt(
+                    artworkUri = morph.artworkUri,
+                    modifier = Modifier.fillMaxSize(),
+                    sizePx = 512
+                )
             }
         }
     }

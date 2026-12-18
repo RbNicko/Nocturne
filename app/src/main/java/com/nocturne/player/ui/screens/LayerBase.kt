@@ -31,35 +31,44 @@ internal fun PlayerBackgroundLayer(
     scrimColor: Color,
     palette: List<Color>,
     isPlaying: Boolean,
-    tiltX: Float,
-    tiltY: Float,
+    tiltX: () -> Float,
+    tiltY: () -> Float,
     parallaxX: Float,
     parallaxY: Float,
-    coverDragX: Float,
-    screenWidthPx: Int
+    coverDragX: () -> Float,
+    screenWidthPx: Int,
+    showCover: Boolean = true
 ) {
     Box(modifier = Modifier.fillMaxSize()) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    translationX = tiltX * parallaxX + coverDragX * 0.5f
-                    translationY = tiltY * parallaxY
+                    translationX = tiltX() * parallaxX + coverDragX() * 0.5f
+                    translationY = tiltY() * parallaxY
                     scaleX = 1.06f
                     scaleY = 1.06f
-                    alpha = 1f - (abs(coverDragX) / max(screenWidthPx, 1)) * 0.5f
+                    alpha = 1f - (abs(coverDragX()) / max(screenWidthPx, 1)) * 0.5f
                 }
         ) {
-            Crossfade(
-                targetState = artworkUri,
-                animationSpec = tween(durationMillis = 500),
-                label = "cover"
-            ) { uri ->
-                CoverLayer(
-                    artworkUri = uri,
-                    motionArtwork = motionArtwork,
-                    motionArtworkHlsState = motionArtworkHlsState,
-                    fallbackColor = scrimColor
+            if (showCover) {
+                Crossfade(
+                    targetState = artworkUri,
+                    animationSpec = tween(durationMillis = 500),
+                    label = "cover"
+                ) { uri ->
+                    CoverLayer(
+                        artworkUri = uri,
+                        motionArtwork = motionArtwork,
+                        motionArtworkHlsState = motionArtworkHlsState,
+                        fallbackColor = scrimColor
+                    )
+                }
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(scrimColor)
                 )
             }
         }

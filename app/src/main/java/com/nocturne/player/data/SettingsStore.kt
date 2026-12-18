@@ -4,6 +4,12 @@ import android.content.Context
 import com.nocturne.player.lyrics.animation.LyricsAnimationSettings
 import com.nocturne.player.lyrics.animation.LyricsAnimationStyle
 
+data class LastPlaybackState(
+    val trackId: Long,
+    val positionMs: Long,
+    val durationMs: Long,
+    val savedAt: Long
+)
 
 class SettingsStore(context: Context) {
 
@@ -48,6 +54,13 @@ class SettingsStore(context: Context) {
         prefs.edit().putString(KEY_MINI_PLAYER_EFFECT, effect).apply()
     }
 
+    fun getAppSkin(): String =
+        prefs.getString(KEY_APP_SKIN, APP_SKIN_DEFAULT) ?: APP_SKIN_DEFAULT
+
+    fun setAppSkin(skin: String) {
+        prefs.edit().putString(KEY_APP_SKIN, skin).apply()
+    }
+
     fun getAccentColorArgb(): Int =
         prefs.getInt(KEY_ACCENT_COLOR, DEFAULT_ACCENT_COLOR)
 
@@ -63,6 +76,15 @@ class SettingsStore(context: Context) {
     fun setSecondaryAccentColorArgb(color: Int) {
         prefs.edit()
             .putInt(KEY_SECONDARY_ACCENT_COLOR, color)
+            .apply()
+    }
+
+    fun isCoverPaletteEnabled(): Boolean =
+        prefs.getBoolean(KEY_USE_COVER_PALETTE, false)
+
+    fun updateCoverPaletteEnabled(enabled: Boolean) {
+        prefs.edit()
+            .putBoolean(KEY_USE_COVER_PALETTE, enabled)
             .apply()
     }
 
@@ -110,6 +132,41 @@ class SettingsStore(context: Context) {
             .apply()
     }
 
+    fun getLastPlayback(): LastPlaybackState? {
+        val trackId = prefs.getLong(KEY_LAST_TRACK_ID, -1L)
+
+        if (trackId <= 0L) return null
+
+        return LastPlaybackState(
+            trackId = trackId,
+            positionMs = prefs.getLong(KEY_LAST_POSITION_MS, 0L),
+            durationMs = prefs.getLong(KEY_LAST_DURATION_MS, 0L),
+            savedAt = prefs.getLong(KEY_LAST_SAVED_AT, 0L)
+        )
+    }
+
+    fun saveLastPlayback(
+        trackId: Long,
+        positionMs: Long,
+        durationMs: Long
+    ) {
+        prefs.edit()
+            .putLong(KEY_LAST_TRACK_ID, trackId)
+            .putLong(KEY_LAST_POSITION_MS, positionMs.coerceAtLeast(0L))
+            .putLong(KEY_LAST_DURATION_MS, durationMs.coerceAtLeast(0L))
+            .putLong(KEY_LAST_SAVED_AT, System.currentTimeMillis())
+            .apply()
+    }
+
+    fun clearLastPlayback() {
+        prefs.edit()
+            .remove(KEY_LAST_TRACK_ID)
+            .remove(KEY_LAST_POSITION_MS)
+            .remove(KEY_LAST_DURATION_MS)
+            .remove(KEY_LAST_SAVED_AT)
+            .apply()
+    }
+
     private fun getAnimationStyle(
         key: String,
         default: LyricsAnimationStyle
@@ -125,8 +182,11 @@ class SettingsStore(context: Context) {
         const val KEY_EXCLUDED_FOLDERS = "excluded_folders"
         const val KEY_ONLINE_LYRICS = "online_lyrics"
         const val KEY_MINI_LYRICS_PREVIEW = "mini_lyrics_preview"
+        const val KEY_APP_SKIN = "app_skin"
+        const val APP_SKIN_DEFAULT = "DEFAULT"
         const val KEY_ACCENT_COLOR = "accent_color"
         const val KEY_SECONDARY_ACCENT_COLOR = "secondary_accent_color"
+        const val KEY_USE_COVER_PALETTE = "use_cover_palette"
         const val DEFAULT_ACCENT_COLOR = -4_809_473
         const val KEY_LYRICS_ANIMATIONS = "lyrics_animations"
         const val KEY_REDUCE_LYRICS_MOTION = "reduce_lyrics_motion"
@@ -142,5 +202,9 @@ class SettingsStore(context: Context) {
         const val KEY_LINE_SCALE = "lyrics_line_scale"
         const val KEY_WORD_GLOW = "lyrics_word_glow"
         const val KEY_MINI_PLAYER_EFFECT = "mini_player_effect"
+        const val KEY_LAST_TRACK_ID = "last_track_id"
+        const val KEY_LAST_POSITION_MS = "last_position_ms"
+        const val KEY_LAST_DURATION_MS = "last_duration_ms"
+        const val KEY_LAST_SAVED_AT = "last_saved_at"
     }
 }

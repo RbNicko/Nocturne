@@ -26,10 +26,13 @@ fun NocturneViewModel.loadLyrics() {
             allowOnline
         )
 
-        lyricsState = if (result != null) {
-            LyricsUiState.Found(result)
+        lyricsState = if (result.lyrics != null) {
+            LyricsUiState.Found(result.lyrics)
         } else {
-            LyricsUiState.NotFound(onlineDisabled = !allowOnline)
+            LyricsUiState.NotFound(
+                onlineDisabled = !allowOnline,
+                onlineError = result.networkError
+            )
         }
     }
 }

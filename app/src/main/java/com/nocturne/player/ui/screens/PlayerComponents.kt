@@ -1,5 +1,6 @@
 ﻿package com.nocturne.player.ui.screens
 
+import com.nocturne.player.ui.theme.*
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -96,9 +97,14 @@ import com.nocturne.player.ui.components.MotionArtworkVideo
 import com.nocturne.player.ui.components.MotionArtworkHlsVideo
 import com.nocturne.player.data.artwork.MotionArtworkHlsState
 
-internal val GlassFill = Color.White.copy(alpha = 0.10f)
-internal val GlassBorder = Color.White.copy(alpha = 0.18f)
-internal val DarkGlassFill = Color.Black.copy(alpha = 0.28f)
+internal val GlassFill: Color
+    get() = skinGlassFill
+
+internal val GlassBorder: Color
+    get() = skinPanelBorder
+
+internal val DarkGlassFill: Color
+    get() = skinDarkGlassFill
 
 @Composable
 internal fun GlassCircleButton(
@@ -111,12 +117,13 @@ internal fun GlassCircleButton(
     fill: Color = GlassFill,
     tint: Color = Color.White
 ) {
+    val shape = skinCircleShape()
     Box(
         modifier = modifier
             .size(size)
-            .clip(CircleShape)
+            .clip(shape)
             .background(fill)
-            .border(1.dp, GlassBorder, CircleShape)
+            .border(skinBorderWidth, GlassBorder, shape)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
@@ -135,11 +142,12 @@ internal fun GlassPill(
     onClick: (() -> Unit)? = null,
     content: @Composable RowScope.() -> Unit
 ) {
+    val shape = skinCircleShape()
     Row(
         modifier = modifier
-            .clip(CircleShape)
+            .clip(shape)
             .background(GlassFill)
-            .border(1.dp, GlassBorder, CircleShape)
+            .border(skinBorderWidth, GlassBorder, shape)
             .then(
                 if (onClick != null) {
                     Modifier.clickable(onClick = onClick)
@@ -175,8 +183,8 @@ internal fun IconWithDot(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = 7.dp)
-                    .size(4.dp)
-                    .clip(CircleShape)
+                    .size(if (isPixelSkin) 6.dp else 4.dp)
+                    .clip(skinCircleShape())
                     .background(Color.White)
             )
         }
@@ -198,6 +206,7 @@ internal fun SeekBar(
     val currentOnDragChange by rememberUpdatedState(onDragChange)
     val currentDrag by rememberUpdatedState(dragFraction)
     var time by remember { mutableFloatStateOf(0f) }
+    val pixelSkin = isPixelSkin
 
     LaunchedEffect(isPlaying) {
         if (isPlaying) {
@@ -245,43 +254,52 @@ internal fun SeekBar(
             .drawBehind {
                 val fraction = (dragFraction ?: progress()).coerceIn(0f, 1f)
 
-                val trackHeight = 4.dp.toPx()
-                val thumbRadius = 9.dp.toPx()
+                if (pixelSkin) {
+                    drawPixelSeekBar(
+                        fraction = fraction,
+                        color = color,
+                        colors = waveColors,
+                        time = time
+                    )
+                } else {
+                    val trackHeight = 4.dp.toPx()
+                    val thumbRadius = 9.dp.toPx()
 
-                val centerY = size.height - 14.dp.toPx()
+                    val centerY = size.height - 14.dp.toPx()
 
-                val centerX = thumbRadius + fraction *
-                    (size.width - thumbRadius * 2f)
+                    val centerX = thumbRadius + fraction *
+                        (size.width - thumbRadius * 2f)
 
-                val corner = CornerRadius(trackHeight / 2f)
+                    val corner = CornerRadius(trackHeight / 2f)
 
-                drawRoundRect(
-                    color = Color.White.copy(alpha = 0.25f),
-                    topLeft = Offset(0f, centerY - trackHeight / 2f),
-                    size = Size(size.width, trackHeight),
-                    cornerRadius = corner
-                )
+                    drawRoundRect(
+                        color = Color.White.copy(alpha = 0.25f),
+                        topLeft = Offset(0f, centerY - trackHeight / 2f),
+                        size = Size(size.width, trackHeight),
+                        cornerRadius = corner
+                    )
 
-                drawWaves(
-                    startX = 0f,
-                    endX = centerX,
-                    baselineY = centerY,
-                    time = time,
-                    colors = waveColors
-                )
+                    drawWaves(
+                        startX = 0f,
+                        endX = centerX,
+                        baselineY = centerY,
+                        time = time,
+                        colors = waveColors
+                    )
 
-                drawRoundRect(
-                    color = color,
-                    topLeft = Offset(0f, centerY - trackHeight / 2f),
-                    size = Size(centerX, trackHeight),
-                    cornerRadius = corner
-                )
+                    drawRoundRect(
+                        color = color,
+                        topLeft = Offset(0f, centerY - trackHeight / 2f),
+                        size = Size(centerX, trackHeight),
+                        cornerRadius = corner
+                    )
 
-                drawCircle(
-                    color = color,
-                    radius = thumbRadius,
-                    center = Offset(centerX, centerY)
-                )
+                    drawCircle(
+                        color = color,
+                        radius = thumbRadius,
+                        center = Offset(centerX, centerY)
+                    )
+                }
             }
     )
 }
@@ -342,6 +360,92 @@ private fun DrawScope.drawWaves(
             )
         )
     }
+}
+
+private fun DrawScope.drawPixelSeekBar(
+    fraction: Float,
+    color: Color,
+    colors: List<Color>,
+    time: Float
+) {
+    val trackHeight = 8.dp.toPx()
+    val block = 4.dp.toPx()
+    val gap = 1.dp.toPx()
+    val inset = 6.dp.toPx()
+    val centerY = size.height - 14.dp.toPx()
+    val usableWidth = (size.width - inset * 2f).coerceAtLeast(1f)
+    val centerX = inset + fraction * usableWidth
+    val trackTop = centerY - trackHeight / 2f
+
+    val step = 6.dp.toPx()
+    val quantizedTime = (time * 6f).toInt() / 6f
+    var x = inset
+    var index = 0
+
+    if (colors.isNotEmpty()) {
+        while (x + step <= centerX && index < 80) {
+            val a = sin(index * 1.31f + quantizedTime * 3.1f)
+            val b = sin(index * 0.73f - quantizedTime * 2.3f + 1.4f)
+            val level = ((a + b + 2f) / 4f).coerceIn(0f, 1f)
+            val blocks = (level * 4f).roundToInt().coerceIn(0, 4)
+
+            for (slot in 0 until blocks) {
+                drawRect(
+                    color = colors[(index + slot) % colors.size].copy(alpha = 0.92f),
+                    topLeft = Offset(
+                        x,
+                        trackTop - (slot + 1) * (block + gap)
+                    ),
+                    size = Size(step - gap, block)
+                )
+            }
+
+            x += step
+            index++
+        }
+    }
+
+    drawRect(
+        color = Color.Black.copy(alpha = 0.45f),
+        topLeft = Offset(inset, trackTop),
+        size = Size(usableWidth, trackHeight)
+    )
+    drawRect(
+        color = Color.White.copy(alpha = 0.30f),
+        topLeft = Offset(inset, trackTop),
+        size = Size(usableWidth, trackHeight),
+        style = Stroke(width = 1.dp.toPx())
+    )
+    drawRect(
+        color = color,
+        topLeft = Offset(inset, trackTop),
+        size = Size((centerX - inset).coerceAtLeast(0f), trackHeight)
+    )
+
+    val thumbSize = 16.dp.toPx()
+    val thumbTopLeft = Offset(
+        centerX - thumbSize / 2f,
+        centerY - thumbSize / 2f
+    )
+    drawRect(
+        color = Color.Black.copy(alpha = 0.65f),
+        topLeft = Offset(
+            thumbTopLeft.x - 2.dp.toPx(),
+            thumbTopLeft.y - 2.dp.toPx()
+        ),
+        size = Size(thumbSize + 4.dp.toPx(), thumbSize + 4.dp.toPx())
+    )
+    drawRect(
+        color = color,
+        topLeft = thumbTopLeft,
+        size = Size(thumbSize, thumbSize)
+    )
+    drawRect(
+        color = Color.White.copy(alpha = 0.90f),
+        topLeft = thumbTopLeft,
+        size = Size(thumbSize, thumbSize),
+        style = Stroke(width = 1.5.dp.toPx())
+    )
 }
 
 @Composable
@@ -488,7 +592,7 @@ when (val hlsState = motionArtworkHlsState) {
 }
         } else {
             Icon(
-                imageVector = Icons.Filled.MusicNote,
+                imageVector = skinIcon(Icons.Filled.MusicNote),
                 contentDescription = null,
                 tint = Color.White.copy(alpha = 0.25f),
                 modifier = Modifier.size(120.dp)

@@ -8,7 +8,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -72,7 +71,7 @@ fun ExcludedFoldersScreen(
 
                 IconButton(onClick = onBack) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        imageVector = skinIcon(Icons.AutoMirrored.Filled.ArrowBack),
                         contentDescription = stringResource(R.string.action_back),
                         tint = TextPrimary
                     )
@@ -102,7 +101,7 @@ fun ExcludedFoldersScreen(
                 onClick = { folderPicker.launch(null) }
             ) {
                 Icon(
-                    imageVector = Icons.Filled.Add,
+                    imageVector = skinIcon(Icons.Filled.Add),
                     contentDescription = null,
                     tint = Accent
                 )
@@ -139,14 +138,15 @@ fun ExcludedFoldersScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 5.dp)
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(skinShape(16.dp))
                         .background(SurfaceDark)
+                        .skinPanel(skinShape(16.dp))
                         .padding(start = 16.dp, top = 6.dp, bottom = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
 
                     Icon(
-                        imageVector = Icons.Filled.Folder,
+                        imageVector = skinIcon(Icons.Filled.Folder),
                         contentDescription = null,
                         tint = Accent,
                         modifier = Modifier.size(22.dp)
@@ -167,7 +167,7 @@ fun ExcludedFoldersScreen(
                         onClick = { onRemoveFolder(folder) }
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.Close,
+                            imageVector = skinIcon(Icons.Filled.Close),
                             contentDescription = stringResource(R.string.excluded_remove_folder),
                             tint = TextSecondary
                         )

@@ -16,6 +16,7 @@ sealed class MotionArtworkHlsState {
     object Unavailable : MotionArtworkHlsState()
 
     data class Failed(
-        val message: String? = null
+        val message: String? = null,
+        val isNetworkError: Boolean = false
     ) : MotionArtworkHlsState()
 }

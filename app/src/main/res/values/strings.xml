@@ -102,12 +102,19 @@
     <string name="settings_playback_subtitle">Letras y opciones del reproductor</string>
     <string name="settings_appearance_title">Apariencia y Comportamiento</string>
     <string name="settings_appearance_subtitle">Personaliza la experiencia</string>
+    <string name="settings_theme_title">Tema</string>
+    <string name="settings_theme_current">Tema actual: %1$s</string>
+    <string name="settings_theme_description">El tema 8-bits cambia iconos, formas, fuente y animaciones. Las portadas y las letras no cambian.</string>
+    <string name="theme_default">Predeterminado</string>
+    <string name="theme_pixel">8-bits</string>
     <string name="settings_storage_title">Almacenamiento y Caché</string>
     <string name="settings_storage_subtitle">Espacio y datos temporales</string>
     <string name="settings_excluded_folders">Carpetas excluidas</string>
     <string name="settings_folders_none">Ninguna</string>
     <string name="settings_folder_count">%1$d carpetas</string>
     <string name="settings_section_lyrics">LETRAS</string>
+    <string name="settings_lyrics_menu_title">Letras</string>
+    <string name="settings_lyrics_menu_subtitle">Letras en línea, mini visualizador, animaciones y efectos</string>
     <string name="settings_online_lyrics_title">Letras en línea</string>
     <string name="settings_online_lyrics_subtitle">Si la canción no trae letra, buscarla en internet (LRCLIB). Se envía el título, artista y duración.</string>
     <string name="settings_mini_lyrics_title">Mini visualizador de letras</string>
@@ -132,6 +139,7 @@
     <string name="settings_word_glow_subtitle">Resalta las palabras conforme se cantan.</string>
     <string name="settings_color_palette_title">Paleta de colores</string>
     <string name="settings_color_palette_subtitle">Cambia el color principal de la aplicación</string>
+    <string name="settings_color_palette_cover_subtitle">Colores tomados de la portada de la canción actual</string>
     <string name="settings_miniplayer_effects_title">Miniplayer Efects</string>
     <string name="settings_miniplayer_effects_current">Efecto actual: %1$s</string>
     <string name="effect_none">Ninguno</string>
@@ -159,12 +167,35 @@
     <string name="accent_choose_secondary">Elige el color secundario de Nocturne</string>
     <string name="accent_choose_primary">Elige el color principal de Nocturne</string>
     <string name="accent_presets">COLORES PREESTABLECIDOS</string>
+    <string name="accent_use_cover_title">Usar colores de la portada</string>
+    <string name="accent_use_cover_subtitle">Extrae la paleta de la portada de la canción que suena.</string>
 
     <!-- Reproductor -->
     <string name="player_now_playing">NOW PLAYING</string>
     <string name="player_go_to_artist">Ir a artista</string>
     <string name="player_go_to_album">Ir a álbum</string>
     <string name="player_song_info">Información de la canción</string>
+    <string name="player_options_title">Opciones</string>
+    <string name="player_song_info_title">Información de la canción</string>
+    <string name="info_title">Título</string>
+    <string name="info_artist">Artista</string>
+    <string name="info_album">Álbum</string>
+    <string name="info_album_artist">Artista del álbum</string>
+    <string name="info_genre">Género</string>
+    <string name="info_year">Año</string>
+    <string name="info_track_number">Pista</string>
+    <string name="info_disc_number">Disco</string>
+    <string name="info_composer">Compositor</string>
+    <string name="info_isrc">ISRC</string>
+    <string name="info_duration">Duración</string>
+    <string name="info_format">Formato</string>
+    <string name="info_quality">Calidad</string>
+    <string name="info_dolby_atmos">Dolby Atmos</string>
+    <string name="info_file">Archivo</string>
+    <string name="info_section_song">CANCIÓN</string>
+    <string name="info_section_file">ARCHIVO</string>
+    <string name="info_yes">Sí</string>
+    <string name="info_no">No</string>
     <string name="player_source">Fuente</string>
     <string name="player_offset">Offset</string>
     <string name="player_back_to_cover">Volver a la portada</string>
@@ -186,7 +217,7 @@
     <string name="queue_up_next">A CONTINUACIÓN</string>
     <string name="queue_up_next_count">A CONTINUACIÓN · %1$d</string>
     <string name="queue_empty">No hay más canciones en la cola.</string>
-    <string name="queue_swipe_hint">Desliza a la izquierda para quitar, o a la derecha para reproducir después de la actual.</string>
+    <string name="queue_swipe_hint">Desliza a la izquierda para quitar, o a la derecha para reproducir después. Usa las flechas para reordenar.</string>
     <string name="queue_swipe_hint_random">Desliza a la izquierda para quitar. Con el modo aleatorio no se puede reordenar.</string>
     <string name="queue_playing">Reproduciendo</string>
     <string name="audio_quality_title">Calidad de audio</string>
@@ -298,4 +329,41 @@
     <string name="hls_error_http">Error HTTP al consultar HLS: %1$d</string>
     <string name="hls_error_master_missing">La URL no contiene una playlist maestra HLS</string>
     <string name="hls_error_cover_dimensions">Las dimensiones de la portada no son válidas</string>
+
+    <!-- Red y modo sin conexión -->
+    <string name="lyrics_network_error">No se pudo conectar con el servicio de letras. Comprueba tu conexión. La música local sigue disponible.</string>
+    <string name="motion_hls_network_error">Sin conexión: no se pudo cargar el Motion Artwork.</string>
+    <string name="motion_artwork_error">No se pudo cargar el Motion Artwork.</string>
+
+    <!-- Temporizador de apagado -->
+    <string name="player_sleep_timer">Temporizador de apagado</string>
+    <string name="player_sleep_timer_active">Apagado en %1$s</string>
+    <string name="sleep_timer_title">Temporizador de apagado</string>
+    <string name="sleep_timer_description">Elige cuándo pausar la música.</string>
+    <string name="sleep_timer_remaining">Apagado en %1$s</string>
+    <string name="sleep_timer_minutes">%1$d minutos</string>
+    <string name="sleep_timer_turn_off">Desactivar temporizador</string>
+
+    <!-- Cola -->
+    <string name="queue_move_up">Subir en la cola</string>
+    <string name="queue_move_down">Bajar en la cola</string>
+
+    <!-- Filtros de biblioteca -->
+    <string name="library_filter_all">Todas</string>
+    <string name="library_filter_favorites">Favoritas</string>
+
+    <!-- Copia de seguridad -->
+    <string name="settings_backup_title">Copia de seguridad</string>
+    <string name="settings_backup_subtitle">Exporta o importa ajustes, estadísticas y favoritos</string>
+    <string name="settings_section_backup">COPIAR Y RESTAURAR</string>
+    <string name="backup_export_title">Exportar copia de seguridad</string>
+    <string name="backup_export_subtitle">Guarda tus ajustes, estadísticas y favoritos en un archivo.</string>
+    <string name="backup_import_title">Importar copia de seguridad</string>
+    <string name="backup_import_subtitle">Recupera ajustes, estadísticas y favoritos desde un archivo.</string>
+    <string name="backup_export_success">Copia de seguridad guardada.</string>
+    <string name="backup_export_error">No se pudo guardar la copia de seguridad.</string>
+    <string name="backup_import_success">Copia de seguridad importada.</string>
+    <string name="backup_import_error">No se pudo importar la copia. Comprueba que el archivo es válido.</string>
+    <string name="settings_backup_dialog_title">Copia de seguridad</string>
+    <string name="nav_open_player">Abrir reproductor</string>
 </resources>

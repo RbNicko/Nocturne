@@ -8,16 +8,18 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedInputStream
 import java.io.File
-import java.io.IOException
 import java.io.InputStream
-import java.net.HttpURLConnection
-import java.net.URL
 import java.net.URLEncoder
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.text.Normalizer
 import java.util.Locale
 import kotlin.math.abs
+
+data class LyricsLoadResult(
+    val lyrics: Lyrics?,
+    val networkError: Boolean = false
+)
 
 object LyricsRepository {
 
@@ -37,43 +39,46 @@ object LyricsRepository {
         context: Context,
         track: AudioTrack,
         allowOnline: Boolean
-    ): Lyrics? = withContext(Dispatchers.IO) {
+    ): LyricsLoadResult = withContext(Dispatchers.IO) {
 
         val cacheFile = File(context.filesDir, "lyrics/${track.id}.json")
 
         val cached = readCache(cacheFile)
 
         if (cached is CacheEntry.Hit) {
-            return@withContext cached.lyrics
+            return@withContext LyricsLoadResult(cached.lyrics)
         }
 
         val embedded = runCatching { readEmbedded(context, track) }.getOrNull()
 
         if (embedded != null) {
             writeCache(cacheFile, embedded)
-            return@withContext embedded
+            return@withContext LyricsLoadResult(embedded)
         }
 
-        if (!allowOnline) return@withContext null
+        if (!allowOnline) return@withContext LyricsLoadResult(null)
 
         if (cached is CacheEntry.Miss &&
             System.currentTimeMillis() - cached.savedAt < NEGATIVE_CACHE_MS
         ) {
-            return@withContext null
+            return@withContext LyricsLoadResult(null)
         }
 
         when (val result = fetchOnline(context, track)) {
             is Online.Found -> {
                 writeCache(cacheFile, result.lyrics)
-                result.lyrics
+                LyricsLoadResult(result.lyrics)
             }
 
             Online.NotFound -> {
                 writeMiss(cacheFile)
-                null
+                LyricsLoadResult(null)
             }
 
-            Online.Failed -> null
+            Online.Failed -> LyricsLoadResult(
+                lyrics = null,
+                networkError = true
+            )
         }
     }
 
@@ -259,7 +264,7 @@ object LyricsRepository {
 
             file.writeText(
                 JSONObject()
-                    .put("version", 3)
+                    .put("version", 4)
                     .put("none", true)
                     .toString()
             )
@@ -468,7 +473,7 @@ object LyricsRepository {
 
 
 
-    private fun fetchOnline(context: Context, track: AudioTrack): Online {
+    private suspend fun fetchOnline(context: Context, track: AudioTrack): Online {
         return try {
             val artist = LibraryOrganizer.getMainArtist(track)
             val seconds = track.duration / 1000.0
@@ -487,18 +492,38 @@ object LyricsRepository {
                 query += "&duration=${seconds.toInt()}"
             }
 
-            httpGet("https://lrclib.net/api/get?$query")?.let { body ->
-                val candidate = JSONObject(body)
+            val headers = mapOf("Accept" to "application/json")
 
-                if (matchesTrack(track, candidate)) {
-                    parseOnline(context, candidate)?.let { return it }
+            when (
+                val getResult = httpGetTextWithRetry(
+                    url = "https://lrclib.net/api/get?$query",
+                    headers = headers
+                )
+            ) {
+                is HttpTextResult.Success -> {
+                    val candidate = JSONObject(getResult.body)
+
+                    if (matchesTrack(track, candidate)) {
+                        parseOnline(context, candidate)?.let { return it }
+                    }
                 }
+
+                HttpTextResult.NotFound -> Unit
+
+                is HttpTextResult.Failure -> return Online.Failed
             }
 
-            val searchBody = httpGet(
-                "https://lrclib.net/api/search?track_name=${encode(track.title)}" +
-                    "&artist_name=${encode(artist)}"
-            ) ?: return Online.NotFound
+            val searchBody = when (
+                val searchResult = httpGetTextWithRetry(
+                    url = "https://lrclib.net/api/search?track_name=${encode(track.title)}" +
+                        "&artist_name=${encode(artist)}",
+                    headers = headers
+                )
+            ) {
+                is HttpTextResult.Success -> searchResult.body
+                HttpTextResult.NotFound -> return Online.NotFound
+                is HttpTextResult.Failure -> return Online.Failed
+            }
 
             val results = JSONArray(searchBody)
             val validCandidates = mutableListOf<Online.Found>()
@@ -656,28 +681,6 @@ object LyricsRepository {
 
             return Online.Found(lyrics)
         }
-
-    private fun httpGet(url: String): String? {
-        val connection = URL(url).openConnection() as HttpURLConnection
-
-        try {
-            connection.connectTimeout = 8_000
-            connection.readTimeout = 8_000
-
-            connection.setRequestProperty(
-                "User-Agent",
-                "Nocturne/1.0 (reproductor de música para Android)"
-            )
-
-            return when (val code = connection.responseCode) {
-                200 -> connection.inputStream.bufferedReader().use { it.readText() }
-                404 -> null
-                else -> throw IOException("HTTP $code")
-            }
-        } finally {
-            connection.disconnect()
-        }
-    }
 
     private fun encode(value: String): String =
         URLEncoder.encode(value, "UTF-8")

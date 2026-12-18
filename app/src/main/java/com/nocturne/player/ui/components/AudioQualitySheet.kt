@@ -42,6 +42,9 @@ import com.nocturne.player.ui.theme.Accent
 import com.nocturne.player.ui.theme.TextPrimary
 import com.nocturne.player.ui.theme.TextSecondary
 import java.util.Locale
+import com.nocturne.player.ui.theme.skinCircleShape
+import com.nocturne.player.ui.theme.skinIcon
+import com.nocturne.player.ui.theme.skinPanel
 
 fun readVolumeText(context: Context): String {
     val audioManager = context.getSystemService(AudioManager::class.java)
@@ -204,14 +207,14 @@ fun AudioQualityDetails(
     ) {
 
         QualitySection(
-            icon = Icons.Filled.MusicNote,
+            icon = skinIcon(Icons.Filled.MusicNote),
             title = stringResource(R.string.audio_source_section),
             rows = sourceRows,
             isLast = false
         )
 
         QualitySection(
-            icon = Icons.Filled.VolumeUp,
+            icon = skinIcon(Icons.Filled.VolumeUp),
             title = stringResource(R.string.audio_output_section),
             rows = outputRows,
             isLast = true
@@ -251,8 +254,9 @@ private fun QualitySection(
         Box(
             modifier = Modifier
                 .size(32.dp)
-                .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.08f)),
+                .clip(skinCircleShape())
+                .background(Color.White.copy(alpha = 0.08f))
+                .skinPanel(skinCircleShape()),
             contentAlignment = Alignment.Center
         ) {
             Icon(

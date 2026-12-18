@@ -37,6 +37,10 @@ import com.nocturne.player.ui.components.AlbumArt
 import com.nocturne.player.ui.theme.SurfaceDark
 import com.nocturne.player.ui.theme.TextPrimary
 import com.nocturne.player.ui.theme.TextSecondary
+import com.nocturne.player.ui.theme.skinCircleShape
+import com.nocturne.player.ui.theme.skinIcon
+import com.nocturne.player.ui.theme.skinPanel
+import com.nocturne.player.ui.theme.skinShape
 
 @Composable
 internal fun HomeAlbumsSection(
@@ -84,8 +88,9 @@ internal fun HomeAlbumsSection(
                         Box(
                             modifier = Modifier
                                 .size(112.dp)
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(skinShape(12.dp))
                                 .background(SurfaceDark)
+                                .skinPanel(skinShape(12.dp))
                         ) {
                             AlbumArt(
                                 artworkUri = album.tracks.firstOrNull()?.uri,
@@ -162,12 +167,13 @@ internal fun HomeArtistsSection(
                         Box(
                             modifier = Modifier
                                 .size(84.dp)
-                                .clip(CircleShape)
-                                .background(SurfaceDark),
+                                .clip(skinCircleShape())
+                                .background(SurfaceDark)
+                                .skinPanel(skinCircleShape()),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Filled.Person,
+                                imageVector = skinIcon(Icons.Filled.Person),
                                 contentDescription = null,
                                 tint = TextSecondary,
                                 modifier = Modifier.size(42.dp)

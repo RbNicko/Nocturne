@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,14 +44,14 @@ private const val MIN_FONT_SIZE = 9f
 @Composable
 internal fun MiniLyricsPreview(
     lyricsState: LyricsUiState,
-    positionMs: Long,
+    positionMs: () -> Long,
     visible: Boolean,
     lyricsAnimationSettings: LyricsAnimationSettings,
     modifier: Modifier = Modifier,
     singleLine: Boolean = false
 ) {
-    val currentLine = remember(lyricsState, positionMs, visible) {
-        val lines = (lyricsState as? LyricsUiState.Found)
+    val lines = remember(lyricsState) {
+        (lyricsState as? LyricsUiState.Found)
             ?.lyrics
             ?.synced
             ?.asSequence()
@@ -57,13 +59,18 @@ internal fun MiniLyricsPreview(
             ?.sortedBy { it.timeMs }
             ?.toList()
             .orEmpty()
+    }
 
-        if (!visible) {
-            null
-        } else {
-            lines.lastOrNull { line ->
-                line.text.isNotBlank() &&
-                    line.timeMs <= positionMs + ENTRY_LEAD_MS
+    val currentLine by remember(lines, visible) {
+        derivedStateOf {
+            if (!visible) {
+                null
+            } else {
+                val currentPositionMs = positionMs()
+                lines.lastOrNull { line ->
+                    line.text.isNotBlank() &&
+                        line.timeMs <= currentPositionMs + ENTRY_LEAD_MS
+                }
             }
         }
     }

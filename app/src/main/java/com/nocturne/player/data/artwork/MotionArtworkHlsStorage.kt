@@ -5,9 +5,10 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.cache.CacheDataSource
-import androidx.media3.datasource.cache.NoOpCacheEvictor
+import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
 import com.nocturne.player.R
+import com.nocturne.player.data.NetworkPolicy
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -46,7 +47,7 @@ class MotionArtworkHlsStorage private constructor(
 
         SimpleCache(
             cacheDirectory,
-            NoOpCacheEvictor(),
+            LeastRecentlyUsedCacheEvictor(MAX_CACHE_BYTES),
             databaseProvider
         )
     }
@@ -57,6 +58,9 @@ class MotionArtworkHlsStorage private constructor(
             .setUpstreamDataSourceFactory(
                 DefaultHttpDataSource.Factory()
                     .setUserAgent("Nocturne")
+                    .setConnectTimeoutMs(NetworkPolicy.HLS_CONNECT_TIMEOUT_MS)
+                    .setReadTimeoutMs(NetworkPolicy.HLS_READ_TIMEOUT_MS)
+                    .setAllowCrossProtocolRedirects(true)
             )
     }
 
@@ -191,6 +195,8 @@ class MotionArtworkHlsStorage private constructor(
     }
 
     companion object {
+        const val MAX_CACHE_BYTES = 500L * 1024 * 1024
+
         @Volatile
         private var INSTANCE: MotionArtworkHlsStorage? = null
 

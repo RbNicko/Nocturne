@@ -12,6 +12,9 @@ interface FavoriteDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun addFavorite(favorite: FavoriteEntity)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun addFavorites(favorites: List<FavoriteEntity>)
+
     @Query("""
         DELETE FROM favorites
         WHERE type = :type AND itemId = :itemId
@@ -35,4 +38,7 @@ interface FavoriteDao {
 
     @Query("SELECT * FROM favorites ORDER BY addedAt DESC")
     fun observeAllFavorites(): Flow<List<FavoriteEntity>>
+
+    @Query("SELECT * FROM favorites ORDER BY addedAt DESC")
+    suspend fun getAllFavorites(): List<FavoriteEntity>
 }

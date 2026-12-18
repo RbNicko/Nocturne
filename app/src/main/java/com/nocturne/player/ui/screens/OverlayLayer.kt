@@ -55,6 +55,7 @@ internal fun BoxScope.OverlayLayer(
     onPlayQueueItem: (Int) -> Unit,
     onRemoveQueueItem: (Int) -> Unit,
     onPlayNextQueueItem: (Int) -> Unit,
+    onMoveQueueItem: (Int, Int) -> Unit,
     onTick: () -> Unit,
     onStrongTick: () -> Unit
 ) {
@@ -170,6 +171,10 @@ internal fun BoxScope.OverlayLayer(
             onPlayNextItem = {
                 onStrongTick()
                 onPlayNextQueueItem(it)
+            },
+            onMoveItem = { index, targetIndex ->
+                onStrongTick()
+                onMoveQueueItem(index, targetIndex)
             }
         )
     }
