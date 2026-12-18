@@ -122,6 +122,7 @@ class VideoPlaybackController(context: Context) {
             .setUri(uri)
             .build()
 
+        player.setPlaybackSpeed(1f)
         player.playWhenReady = playWhenReady
         player.setMediaItem(
             mediaItem,
@@ -140,11 +141,13 @@ class VideoPlaybackController(context: Context) {
 
     fun pause() {
         player.pause()
+        player.setPlaybackSpeed(1f)
     }
 
     fun seekTo(positionMs: Long) {
         if (player.mediaItemCount > 0) {
             player.seekTo(positionMs.coerceAtLeast(0L))
+            player.setPlaybackSpeed(1f)
         }
     }
 
@@ -157,10 +160,27 @@ class VideoPlaybackController(context: Context) {
 
     val target = targetPositionMs.coerceAtLeast(0L)
     val current = player.currentPosition.coerceAtLeast(0L)
-    val difference = kotlin.math.abs(current - target)
+    val difference = current - target
 
-    if (difference > toleranceMs) {
+    if (kotlin.math.abs(difference) > toleranceMs) {
         player.seekTo(target)
+        player.setPlaybackSpeed(1f)
+        return
+    }
+
+    // Video ahead of audio: slow down so the audio catches up.
+    // Video behind audio: speed up so it reaches the audio.
+    // Only the video player speed changes; the audio player is never touched.
+    val speed = when {
+        difference > SPEED_DEADBAND_MS ->
+            1f - (difference / SPEED_GAIN_MS).coerceIn(0f, MAX_SPEED_ADJUST)
+        difference < -SPEED_DEADBAND_MS ->
+            1f + (-difference / SPEED_GAIN_MS).coerceIn(0f, MAX_SPEED_ADJUST)
+        else -> 1f
+    }
+
+    if (kotlin.math.abs(player.playbackParameters.speed - speed) > 0.004f) {
+        player.setPlaybackSpeed(speed)
     }
 }
 
@@ -169,6 +189,7 @@ class VideoPlaybackController(context: Context) {
         if (player.playbackState != Player.STATE_READY) return
 
         player.seekTo(targetPositionMs.coerceAtLeast(0L))
+        player.setPlaybackSpeed(1f)
     }
 
     fun setPlaybackSpeed(speed: Float) {
@@ -190,5 +211,11 @@ class VideoPlaybackController(context: Context) {
     fun release() {
         player.removeListener(playerListener)
         player.release()
+    }
+
+    private companion object {
+        const val SPEED_DEADBAND_MS = 40L
+        const val SPEED_GAIN_MS = 3500f
+        const val MAX_SPEED_ADJUST = 0.08f
     }
 }

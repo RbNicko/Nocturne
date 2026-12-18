@@ -11,23 +11,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import kotlin.math.PI
-import kotlin.math.sin
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import kotlinx.coroutines.delay
-import kotlin.random.Random
-import androidx.compose.runtime.snapshotFlow
-import kotlinx.coroutines.isActive
-import androidx.compose.ui.graphics.Brush
-import android.content.Context
-import android.hardware.Sensor
-import android.hardware.SensorEvent
-import android.hardware.SensorEventListener
-import android.hardware.SensorManager
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
+import kotlin.math.PI
+import kotlin.math.max
+import kotlin.math.sin
 
 enum class MiniPlayerEffectType {
     NONE,
@@ -37,15 +32,78 @@ enum class MiniPlayerEffectType {
     RAIN
 }
 
-private data class LavaBubble(
-    var x: Float,
-    var y: Float,
-    var velocityX: Float,
-    var velocityY: Float,
-    val radius: Float,
-    val shape: Float,
-    val phase: Float
-)
+fun miniPlayerEffectTypeOf(value: String): MiniPlayerEffectType = when (value) {
+    "WAVE" -> MiniPlayerEffectType.WAVE
+    "GLOW_WAVE" -> MiniPlayerEffectType.GLOW_WAVE
+    "PARTICLE_WAVE" -> MiniPlayerEffectType.PARTICLE_WAVE
+    "RAIN" -> MiniPlayerEffectType.RAIN
+    else -> MiniPlayerEffectType.NONE
+}
+
+private fun shiftHue(color: Color, degrees: Float): Color {
+    val hsv = FloatArray(3)
+    android.graphics.Color.colorToHSV(color.toArgb(), hsv)
+    hsv[0] = (hsv[0] + degrees + 360f) % 360f
+    hsv[1] = max(hsv[1], 0.45f)
+    hsv[2] = hsv[2].coerceIn(0.70f, 1f)
+    return Color(android.graphics.Color.HSVToColor(hsv))
+}
+
+private fun DrawScope.auroraWave(
+    color: Color,
+    phase: Float,
+    palette: List<Color>,
+    baseline: Float,
+    amplitude: Float,
+    frequency: Float,
+    speed: Float,
+    offset: Float,
+    alpha: Float,
+    filled: Boolean
+) {
+    val width = size.width
+    val height = size.height
+    val samples = 80
+    val path = Path()
+
+    for (s in 0..samples) {
+        val t = s / samples.toFloat()
+        val wave =
+            sin(t * 2f * PI.toFloat() * frequency + phase * speed + offset) * 0.62f +
+                sin(t * 2f * PI.toFloat() * frequency * 1.9f -
+                    phase * speed * 0.55f + offset * 1.7f) * 0.38f
+        val y = baseline * height - wave * amplitude * height
+
+        if (s == 0) {
+            path.moveTo(0f, y)
+        } else {
+            path.lineTo(t * width, y)
+        }
+    }
+
+    val brush = Brush.horizontalGradient(
+        colors = palette.map { it.copy(alpha = alpha) },
+        startX = 0f,
+        endX = width
+    )
+
+    if (filled) {
+        path.lineTo(width, height)
+        path.lineTo(0f, height)
+        path.close()
+        drawPath(path = path, brush = brush)
+    } else {
+        drawPath(
+            path = path,
+            brush = brush,
+            style = Stroke(
+                width = height * 0.014f,
+                cap = StrokeCap.Round,
+                join = StrokeJoin.Round
+            )
+        )
+    }
+}
 
 @Composable
 fun MiniPlayerEffect(
@@ -55,103 +113,6 @@ fun MiniPlayerEffect(
     modifier: Modifier = Modifier
 ) {
     var phase by remember { mutableFloatStateOf(0f) }
-    var animationTick by remember { mutableFloatStateOf(0f) }
-    var rainFlash by remember { mutableFloatStateOf(0f) }
-    var rainFlashX by remember { mutableFloatStateOf(0.5f) }
-    var sensorTiltX by remember { mutableFloatStateOf(0f) }
-    var sensorTiltY by remember { mutableFloatStateOf(0f) }
-
-    var rotationX by remember { mutableFloatStateOf(0f) }
-    var rotationY by remember { mutableFloatStateOf(0f) }
-    var smoothedTiltX by remember { mutableFloatStateOf(0f) }
-    var smoothedTiltY by remember { mutableFloatStateOf(0f) }
-
-    val context = LocalContext.current
-
-    val sensorManager = remember(context) {
-        context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
-    }
-
-
-    val lavaBubbles = remember {
-        List(14) {
-            val sizeVariant = Random.nextFloat()
-
-            LavaBubble(
-                x = Random.nextFloat() * 0.76f + 0.12f,
-                y = Random.nextFloat() * 0.55f + 0.20f,
-                velocityX = (Random.nextFloat() - 0.5f) * 0.16f,
-                velocityY = (Random.nextFloat() - 0.5f) * 0.16f,
-                radius = when {
-                    sizeVariant < 0.20f -> Random.nextFloat() * 0.045f + 0.095f
-                    sizeVariant < 0.55f -> Random.nextFloat() * 0.035f + 0.060f
-                    else -> Random.nextFloat() * 0.025f + 0.035f
-                },
-                shape = Random.nextFloat(),
-                phase = Random.nextFloat() * 2f * PI.toFloat()
-            )
-        }
-    }
-
-        DisposableEffect(effect, isPlaying, sensorManager) {
-        if (effect != MiniPlayerEffectType.GLOW_WAVE || !isPlaying) {
-            onDispose { }
-        } else {
-            val accelerometer = sensorManager.getDefaultSensor(
-                Sensor.TYPE_ACCELEROMETER
-            )
-
-            val gyroscope = sensorManager.getDefaultSensor(
-                Sensor.TYPE_GYROSCOPE
-            )
-
-            val listener = object : SensorEventListener {
-                override fun onSensorChanged(event: SensorEvent) {
-                    when (event.sensor.type) {
-                        Sensor.TYPE_ACCELEROMETER -> {
-                            sensorTiltX = (
-                                event.values[0] / SensorManager.GRAVITY_EARTH
-                            ).coerceIn(-1f, 1f)
-
-                            sensorTiltY = (
-                                event.values[1] / SensorManager.GRAVITY_EARTH
-                            ).coerceIn(-1f, 1f)
-                        }
-
-                        Sensor.TYPE_GYROSCOPE -> {
-                            rotationX = event.values[0].coerceIn(-8f, 8f)
-                            rotationY = event.values[1].coerceIn(-8f, 8f)
-                        }
-                    }
-                }
-
-                override fun onAccuracyChanged(
-                    sensor: Sensor?,
-                    accuracy: Int
-                ) = Unit
-            }
-
-            accelerometer?.let {
-                sensorManager.registerListener(
-                    listener,
-                    it,
-                    SensorManager.SENSOR_DELAY_GAME
-                )
-            }
-
-            gyroscope?.let {
-                sensorManager.registerListener(
-                    listener,
-                    it,
-                    SensorManager.SENSOR_DELAY_GAME
-                )
-            }
-
-            onDispose {
-                sensorManager.unregisterListener(listener)
-            }
-        }
-    }
 
     LaunchedEffect(isPlaying) {
         if (!isPlaying) return@LaunchedEffect
@@ -160,201 +121,29 @@ fun MiniPlayerEffect(
 
         while (true) {
             val frame = withFrameNanos { it }
-            val delta = (frame - lastFrame) / 1_000_000_000f
-
+            val delta = ((frame - lastFrame) / 1_000_000_000f).coerceAtMost(0.05f)
             phase += delta * 0.85f
-
             lastFrame = frame
         }
     }
 
-    LaunchedEffect(effect, isPlaying) {
-    if (effect != MiniPlayerEffectType.GLOW_WAVE || !isPlaying) {
-        return@LaunchedEffect
+    val glowPalette = remember(color) {
+        listOf(
+            shiftHue(color, -120f),
+            shiftHue(color, -60f),
+            shiftHue(color, 0f),
+            shiftHue(color, 60f),
+            shiftHue(color, 120f),
+            shiftHue(color, 180f)
+        ).map { lerp(it, Color.White, 0.30f) }
     }
-
-    var lastFrame = withFrameNanos { it }
-
-    while (isActive) {
-        val frame = withFrameNanos { it }
-        val delta = ((frame - lastFrame) / 1_000_000_000f)
-            .coerceAtMost(0.032f)
-
-    lastFrame = frame
-
-    val smoothing = (delta * 4f).coerceIn(0f, 1f)
-
-    smoothedTiltX += (sensorTiltX - smoothedTiltX) * smoothing
-    smoothedTiltY += (sensorTiltY - smoothedTiltY) * smoothing
-
-    lavaBubbles.forEach { bubble ->
-
-        bubble.velocityX = (
-            bubble.velocityX - smoothedTiltX * delta * 0.22f
-        ).coerceIn(-0.32f, 0.32f)
-
-        bubble.velocityY = (
-            bubble.velocityY + smoothedTiltY * delta * 0.22f
-        ).coerceIn(-0.32f, 0.32f)
-
-        val driftX = sin(animationTick * 0.7f + bubble.phase) * 0.035f
-        val driftY = sin(animationTick * 0.9f + bubble.phase * 1.3f) * 0.035f
-
-        bubble.velocityX += driftX * delta
-        bubble.velocityY += driftY * delta
-
-        val damping = (1f - delta * 0.12f).coerceAtLeast(0f)
-        bubble.velocityX *= damping
-        bubble.velocityY *= damping
-
-        bubble.x += bubble.velocityX * delta
-        bubble.y += bubble.velocityY * delta
-
-        val minX = bubble.radius
-        val maxX = 1f - bubble.radius
-        val minY = bubble.radius
-        val maxY = 1f - bubble.radius
-
-        if (bubble.x < minX) {
-            bubble.x = minX
-            bubble.velocityX = kotlin.math.abs(bubble.velocityX)
-        } else if (bubble.x > maxX) {
-            bubble.x = maxX
-            bubble.velocityX = -kotlin.math.abs(bubble.velocityX)
-        }
-
-        if (bubble.y < minY) {
-            bubble.y = minY
-            bubble.velocityY = kotlin.math.abs(bubble.velocityY)
-        } else if (bubble.y > maxY) {
-            bubble.y = maxY
-            bubble.velocityY = -kotlin.math.abs(bubble.velocityY)
-        }
-    }
-
-        for (i in 0 until lavaBubbles.size) {
-            for (j in i + 1 until lavaBubbles.size) {
-                val a = lavaBubbles[i]
-                val b = lavaBubbles[j]
-
-                val dx = (b.x - a.x) * 1.5f
-                val dy = b.y - a.y
-
-                val distance = kotlin.math.sqrt(dx * dx + dy * dy)
-                val minDistance = (a.radius + b.radius) * 1.5f
-
-                if (distance < minDistance && distance > 0.0001f) {
-                    val nx = dx / distance
-                    val ny = dy / distance
-
-                    val overlap = minDistance - distance
-                    val correction = overlap * 0.5f
-
-                    a.x -= nx * correction / 1.5f
-                    a.y -= ny * correction
-                    b.x += nx * correction / 1.5f
-                    b.y += ny * correction
-
-                    val relativeVelocity =
-                        (b.velocityX - a.velocityX) * nx / 1.5f +
-                        (b.velocityY - a.velocityY) * ny
-                    if (relativeVelocity < 0f) {
-                        val impulse = relativeVelocity * 0.65f
-
-                        a.velocityX += impulse * nx / 1.5f
-                        a.velocityY += impulse * ny
-                        b.velocityX -= impulse * nx / 1.5f
-                        b.velocityY -= impulse * ny
-                    }
-                }
-            }
-        }
-        lavaBubbles.forEach { bubble ->
-            bubble.x = bubble.x.coerceIn(bubble.radius, 1f - bubble.radius)
-            bubble.y = bubble.y.coerceIn(bubble.radius, 1f - bubble.radius)
-        }
-
-        animationTick += delta
-    }
-}
-
-LaunchedEffect(effect, isPlaying) {
-    if (effect != MiniPlayerEffectType.RAIN || !isPlaying) {
-        rainFlash = 0f
-        return@LaunchedEffect
-    }
-
-    while (true) {
-        kotlinx.coroutines.delay(Random.nextLong(3500L, 7500L))
-
-        rainFlashX = Random.nextFloat() * 0.8f + 0.1f
-
-        rainFlash = 1f
-        kotlinx.coroutines.delay(90L)
-
-        rainFlash = 0.45f
-        kotlinx.coroutines.delay(70L)
-
-        rainFlash = 0f
-    }
-}
 
     Canvas(
         modifier = modifier.fillMaxSize()
     ) {
         val width = size.width
         val height = size.height
-        val currentTick = animationTick
-
-
-fun createBubblePath(
-    center: Offset,
-    radius: Float,
-    shape: Float,
-    time: Float
-): Path {
-    val path = Path()
-    val points = 8
-    val angleStep = (2f * PI.toFloat()) / points
-
-    fun pointAt(index: Int): Offset {
-        val angle = index * angleStep
-    val deformation = 1f +
-        sin(angle * 2f + shape * 6f + time * 0.65f) * 0.19f +
-        sin(angle * 3f + shape * 4f - time * 0.4f) * 0.10f +
-        sin(angle * 5f + shape * 8f + time * 0.3f) * 0.045f
-
-        val r = radius * deformation
-
-        return Offset(
-            center.x + kotlin.math.cos(angle) * r,
-            center.y + kotlin.math.sin(angle) * r
-        )
-    }
-
-    val first = pointAt(0)
-    path.moveTo(first.x, first.y)
-
-    for (i in 0 until points) {
-        val current = pointAt(i)
-        val next = pointAt((i + 1) % points)
-
-        val midpoint = Offset(
-            (current.x + next.x) / 2f,
-            (current.y + next.y) / 2f
-        )
-
-        path.quadraticTo(
-            current.x,
-            current.y,
-            midpoint.x,
-            midpoint.y
-        )
-    }
-
-    path.close()
-    return path
-}
+        if (width <= 0f || height <= 0f) return@Canvas
 
         fun wavePath(
             amplitude: Float,
@@ -368,24 +157,24 @@ fun createBubblePath(
                 val progress = x / 120f
                 val px = progress * width
 
-            val angle = progress * frequency * 2f * PI.toFloat() +
-                phase + offset
+                val angle = progress * frequency * 2f * PI.toFloat() +
+                    phase + offset
 
-            val secondaryWave = sin(
-                progress * 2.7f * 2f * PI.toFloat() +
-                    phase * 0.65f + offset
-            )
+                val secondaryWave = sin(
+                    progress * 2.7f * 2f * PI.toFloat() +
+                        phase * 0.65f + offset
+                )
 
-            val heightVariation = 0.72f + 0.28f * sin(
-                progress * 1.3f * 2f * PI.toFloat() + offset
-            )
+                val heightVariation = 0.72f + 0.28f * sin(
+                    progress * 1.3f * 2f * PI.toFloat() + offset
+                )
 
-            val wave = (
-                sin(angle) * 0.75f +
-                secondaryWave * 0.25f
-            ) * heightVariation
+                val wave = (
+                    sin(angle) * 0.75f +
+                        secondaryWave * 0.25f
+                    ) * heightVariation
 
-            val py = baseline + wave * amplitude
+                val py = baseline + wave * amplitude
 
                 if (x == 0) {
                     path.moveTo(px, py)
@@ -427,169 +216,198 @@ fun createBubblePath(
 
             MiniPlayerEffectType.WAVE -> {
                 filledWave(
-                    height * 0.13f,
-                    1.5f,
+                    height * 0.12f,
+                    1.2f,
+                    1.6f,
+                    height * 0.62f,
+                    0.30f
+                )
+
+                filledWave(
+                    height * 0.10f,
+                    1.6f,
                     0f,
                     height * 0.72f,
                     0.48f
                 )
-
-                filledWave(
-                    height * 0.09f,
-                    2f,
-                    1.8f,
-                    height * 0.72f,
-                    0.32f
-                )
             }
-
 
             MiniPlayerEffectType.GLOW_WAVE -> {
                 drawRect(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            color.copy(alpha = 0.30f),
-                            color.copy(alpha = 0.19f),
-                            color.copy(alpha = 0.10f),
+                            color.copy(alpha = 0.38f),
+                            color.copy(alpha = 0.16f),
                             Color.Transparent
                         ),
-                        center = Offset(width * 0.5f, height * 1.12f),
-                        radius = width * 0.82f
+                        center = Offset(width * 0.5f, height * 1.05f),
+                        radius = width * 0.80f
                     ),
                     size = size
                 )
-                lavaBubbles.forEach { bubble ->
-                    val radiusPx = bubble.radius * height
 
-                    val center = Offset(
-                        x = bubble.x * width,
-                        y = bubble.y * height
-                    )
+                auroraWave(
+                    color = color,
+                    phase = phase,
+                    palette = glowPalette,
+                    baseline = 0.70f,
+                    amplitude = 0.22f,
+                    frequency = 0.95f,
+                    speed = 0.75f,
+                    offset = 0.4f,
+                    alpha = 0.36f,
+                    filled = true
+                )
 
-                val proximity = lavaBubbles
-                    .filter { it !== bubble }
-                    .minOfOrNull { other ->
-                        val dx = (other.x - bubble.x) * 1.5f
-                        val dy = other.y - bubble.y
-                        val distance = kotlin.math.sqrt(dx * dx + dy * dy)
+                auroraWave(
+                    color = color,
+                    phase = phase,
+                    palette = glowPalette,
+                    baseline = 0.79f,
+                    amplitude = 0.18f,
+                    frequency = 1.25f,
+                    speed = -0.60f,
+                    offset = 2.3f,
+                    alpha = 0.46f,
+                    filled = true
+                )
 
-                        val minDistance = (bubble.radius + other.radius) * 1.5f
+                auroraWave(
+                    color = color,
+                    phase = phase,
+                    palette = glowPalette,
+                    baseline = 0.90f,
+                    amplitude = 0.14f,
+                    frequency = 1.55f,
+                    speed = 0.90f,
+                    offset = 4.2f,
+                    alpha = 0.42f,
+                    filled = true
+                )
 
-                        (1f - (distance / (minDistance * 2.2f)))
-                            .coerceIn(0f, 1f)
-                    } ?: 0f
-
-                    val bubblePath = createBubblePath(
-                        center = center,
-                        radius = radiusPx,
-                        shape = bubble.shape,
-                        time = currentTick + bubble.phase
-                    )
-
-                    drawPath(
-                        path = bubblePath,
-                        color = color.copy(
-                            alpha = 0.08f + proximity * 0.12f
-                        ),
-                        style = Stroke(
-                            width = radiusPx * (0.9f + proximity * 0.5f)
-                        )
-                    )
-
-                    drawPath(
-                        path = bubblePath,
-                        color = color.copy(
-                            alpha = 0.82f + proximity * 0.50f
-                        )
-                    )
-                }
+                auroraWave(
+                    color = color,
+                    phase = phase,
+                    palette = glowPalette.map { lerp(it, Color.White, 0.35f) },
+                    baseline = 0.78f,
+                    amplitude = 0.18f,
+                    frequency = 1.25f,
+                    speed = -0.60f,
+                    offset = 2.3f,
+                    alpha = 0.50f,
+                    filled = false
+                )
             }
 
             MiniPlayerEffectType.PARTICLE_WAVE -> {
-                val particleCount = 38
-                val gridSpacing = height / 5f
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            color.copy(alpha = 0.44f),
+                            color.copy(alpha = 0.20f),
+                            Color.Transparent
+                        ),
+                        center = Offset(width * 0.5f, height * 1.02f),
+                        radius = width * 0.78f
+                    ),
+                    size = size
+                )
 
-                for (row in 0..5) {
-                    val rowOffset = row * gridSpacing
+                val columns = 28
+                val rows = 7
+                val rowHeight = height / rows
+                val dotBase = (height * 0.017f).coerceAtLeast(1.1f)
+                val dotCore = lerp(color, Color.White, 0.55f)
 
-                    for (i in 0 until particleCount) {
-                        val progress = i / (particleCount - 1f)
+                for (row in 0 until rows) {
+                    for (i in 0 until columns) {
+                        val progress = (i + 0.5f) / columns
                         val x = progress * width
 
-                        val wave = sin(
-                            progress * 3f * 2f * PI.toFloat() +
-                                phase
+                        val wave1 = sin(
+                            progress * 2f * PI.toFloat() * 2.1f +
+                                phase * 0.75f + row * 0.45f
                         )
+                        val wave2 = sin(
+                            progress * 2f * PI.toFloat() * 1.2f -
+                                phase * 0.55f + row * 0.8f
+                        )
+                        val crest = (((wave1 * 0.65f + wave2 * 0.35f) + 1f) * 0.5f)
+                            .coerceIn(0f, 1f)
 
-                        val y = rowOffset +
-                            wave * gridSpacing * 0.14f
+                        val baseY = (row + 0.5f) * rowHeight
+                        val y = baseY + (crest - 0.5f) * rowHeight * 0.35f
 
-                        val radius = 1.2f + (i % 4) * 0.45f
-                        val alpha = 0.30f + (i % 3) * 0.16f
+                        val radius = dotBase * (0.55f + crest * 1.05f)
+                        val alpha = 0.14f + crest * 0.58f
+
+                        if (crest > 0.58f) {
+                            drawCircle(
+                                color = color.copy(alpha = alpha * 0.28f),
+                                radius = radius * 2.4f,
+                                center = Offset(x, y)
+                            )
+                        }
 
                         drawCircle(
-                            color = color.copy(alpha = alpha),
+                            color = dotCore.copy(alpha = alpha),
                             radius = radius,
                             center = Offset(x, y)
                         )
                     }
                 }
+
+                auroraWave(
+                    color = color,
+                    phase = phase,
+                    palette = glowPalette,
+                    baseline = 0.94f,
+                    amplitude = 0.10f,
+                    frequency = 1.0f,
+                    speed = 0.65f,
+                    offset = 1.1f,
+                    alpha = 0.46f,
+                    filled = true
+                )
             }
 
             MiniPlayerEffectType.RAIN -> {
-                val particleCount = 28
-                val cycle = phase * 10.0f / (2f * PI.toFloat())
+                val dropCount = 46
+                val strokeWidth = (height * 0.012f).coerceIn(1.0f, 2.2f)
+                val slant = height * 0.035f
 
-                for (i in 0 until particleCount) {
+                for (i in 0 until dropCount) {
                     val xPosition = ((i * 37) % 101) / 100f
                     val initialY = ((i * 53) % 97) / 97f
-
-                    val speed = 0.8f + (i % 4) * 0.25f
-
-                    val yPosition = (
-                        initialY + cycle * speed
-                    ) % 1f
+                    val speed = 0.60f + (i % 7) * 0.13f
+                    val yPosition = (initialY + phase * 0.95f * speed) % 1f
 
                     val x = xPosition * width
-                    val y = yPosition * height
-
-                    val streakLength = 7f + (i % 5) * 3f
+                    val headY = (-0.08f + yPosition * 1.16f) * height
+                    val tailLength = height * (0.07f + (i % 5) * 0.032f)
+                    val tailY = headY - tailLength
+                    val tailX = x - slant * tailLength
 
                     drawLine(
-                        color = color.copy(
-                            alpha = 0.22f + (i % 3) * 0.10f
-                        ),
-                        start = Offset(x, y),
-                        end = Offset(x, y + streakLength),
-                        strokeWidth = 1.9f
-                    )
-                }
-
-                if (rainFlash > 0f) {
-                    val flashCenter = Offset(
-                        x = rainFlashX * width,
-                        y = height * 0.5f
-                    )
-
-                    drawCircle(
-                        brush = Brush.radialGradient(
+                        brush = Brush.linearGradient(
                             colors = listOf(
-                                Color.White.copy(alpha = rainFlash * 0.32f),
-                                color.copy(alpha = rainFlash * 0.24f),
-                                color.copy(alpha = rainFlash * 0.10f),
-                                Color.Transparent
+                                Color.Transparent,
+                                color.copy(alpha = 0.35f),
+                                Color.White.copy(alpha = 0.72f)
                             ),
-                            center = flashCenter,
-                            radius = width * 0.48f
+                            start = Offset(tailX, tailY),
+                            end = Offset(x, headY)
                         ),
-                        radius = width * 0.48f,
-                        center = flashCenter
+                        start = Offset(tailX, tailY),
+                        end = Offset(x, headY),
+                        strokeWidth = strokeWidth,
+                        cap = StrokeCap.Round
                     )
 
                     drawCircle(
-                        color = Color.White.copy(alpha = rainFlash * 0.16f),
-                        radius = width * 0.12f,
-                        center = flashCenter
+                        color = Color.White.copy(alpha = 0.82f),
+                        radius = strokeWidth * 0.85f,
+                        center = Offset(x, headY)
                     )
                 }
             }

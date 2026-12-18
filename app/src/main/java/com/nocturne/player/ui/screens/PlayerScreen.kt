@@ -32,6 +32,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -44,7 +45,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import android.media.AudioManager
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material3.Icon
@@ -57,6 +57,7 @@ import com.nocturne.player.QueueItem
 import com.nocturne.player.data.AudioQualityInfo
 import com.nocturne.player.data.AudioTrack
 import com.nocturne.player.ui.components.GlassSheet
+import com.nocturne.player.ui.components.VolumeBarOverlay
 import com.nocturne.player.data.LyricsUiState
 import com.nocturne.player.ui.components.readVolumeText
 import com.nocturne.player.ui.components.rememberArtworkColor
@@ -74,6 +75,19 @@ import com.nocturne.player.data.MotionArtworkEntity
 import com.nocturne.player.data.artwork.MotionArtworkHlsState
 import com.nocturne.player.ui.components.MotionArtworkHlsVideo
 import com.nocturne.player.ui.theme.skinIcon
+import com.nocturne.player.ui.theme.Accent
+import com.nocturne.player.ui.theme.TextPrimary
+import com.nocturne.player.ui.theme.TextSecondary
+import com.nocturne.player.ui.theme.skinBorderWidth
+import com.nocturne.player.ui.theme.skinDarkGlassFill
+import com.nocturne.player.ui.theme.skinShape
+import com.nocturne.player.ui.theme.skinSoftBorder
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
+import androidx.compose.material.icons.filled.SmartDisplay
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 
 @Composable
 fun PlayerScreen(
@@ -166,6 +180,8 @@ fun PlayerScreen(
     var showSleepTimer by remember { mutableStateOf(false) }
     var showOptions by remember { mutableStateOf(false) }
     var showSongInfo by remember { mutableStateOf(false) }
+    var showVolumeBar by remember { mutableStateOf(false) }
+    var volumeButtonRect by remember { mutableStateOf<Rect?>(null) }
 
     val anySheetOpen = showQuality || showQueue || immersiveLyrics ||
         showSleepTimer || showOptions || showSongInfo
@@ -255,7 +271,7 @@ fun PlayerScreen(
             .draggable(
                 state = closeDragState,
                 orientation = Orientation.Vertical,
-                enabled = !anySheetOpen,
+                enabled = !anySheetOpen && !showVolumeBar,
                 onDragStarted = { rawDrag = 0f },
                 onDragStopped = { velocity ->
                     val closeDistance = screenHeightPx * 0.22f
@@ -308,7 +324,7 @@ fun PlayerScreen(
                 .fillMaxSize()
                 .pointerInput(Unit) {
                     detectTapGestures(
-                        onTap = {
+                        onDoubleTap = {
                             tick()
                             immersive = !immersive
                         }
@@ -388,6 +404,67 @@ fun PlayerScreen(
                                 videoHeight - 84.dp + 8.dp
                             )
                         .padding(horizontal = 24.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        if (videoMode && videoUri == null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 36.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                val cardShape = skinShape(24.dp)
+                Column(
+                    modifier = Modifier
+                        .offset(y = (-72).dp)
+                        .clip(cardShape)
+                        .background(skinDarkGlassFill)
+                        .border(skinBorderWidth, skinSoftBorder, cardShape)
+                        .padding(horizontal = 22.dp, vertical = 20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Icon(
+                        imageVector = skinIcon(Icons.Filled.SmartDisplay),
+                        contentDescription = null,
+                        tint = Accent,
+                        modifier = Modifier.size(34.dp)
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Text(
+                        text = stringResource(R.string.player_video_empty_title),
+                        color = TextPrimary,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center
+                    )
+
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    Text(
+                        text = stringResource(R.string.player_video_empty_message),
+                        color = TextSecondary,
+                        fontSize = 12.sp,
+                        textAlign = TextAlign.Center
+                    )
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    TextButton(
+                        onClick = {
+                            tick()
+                            onSelectVideo()
+                        }
+                    ) {
+                        Text(
+                            text = stringResource(R.string.player_video_empty_action),
+                            color = Accent,
+                            fontWeight = FontWeight.Bold
                         )
                     }
                 }
@@ -537,13 +614,10 @@ fun PlayerScreen(
                     onCycleRepeat = onCycleRepeat,
 
                     onVolumeClick = {
-                        context
-                            .getSystemService(AudioManager::class.java)
-                            ?.adjustStreamVolume(
-                                AudioManager.STREAM_MUSIC,
-                                AudioManager.ADJUST_SAME,
-                                AudioManager.FLAG_SHOW_UI
-                            )
+                        showVolumeBar = !showVolumeBar
+                    },
+                    onVolumeButtonBoundsChanged = {
+                        volumeButtonRect = it
                     },
 
                     onToggleVideoMode = onToggleVideoMode,
@@ -589,6 +663,13 @@ fun PlayerScreen(
             onMoveQueueItem = onMoveQueueItem,
             onTick = { tick() },
             onStrongTick = { strongTick() }
+        )
+
+        VolumeBarOverlay(
+            visible = showVolumeBar,
+            artworkUri = playback.artworkUri,
+            anchor = volumeButtonRect,
+            onDismiss = { showVolumeBar = false }
         )
 
         GlassSheet(

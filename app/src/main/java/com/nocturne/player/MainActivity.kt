@@ -22,6 +22,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -45,6 +46,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -59,8 +61,12 @@ import com.nocturne.player.data.AudioQualityInfo
 import com.nocturne.player.data.LibraryOrganizer
 import com.nocturne.player.data.AudioQualityReader
 import com.nocturne.player.ui.components.AlbumArt
+import com.nocturne.player.ui.components.CircularRevealContent
+import com.nocturne.player.ui.components.FreeCapsule
+import com.nocturne.player.ui.components.LaunchIntroOverlay
 import com.nocturne.player.ui.components.NavCapsule
 import com.nocturne.player.ui.components.rememberCapsuleScrollState
+import com.nocturne.player.sync.AudioVideoSync
 import com.nocturne.player.ui.screens.AlbumDetailScreen
 import com.nocturne.player.ui.screens.ExcludedFoldersScreen
 import com.nocturne.player.ui.screens.ArtistDetailScreen
@@ -133,6 +139,12 @@ fun NocturneApp(vm: NocturneViewModel) {
     var targetCoverRect by remember { mutableStateOf<Rect?>(null) }
     var coverMorph by remember { mutableStateOf<CoverMorph?>(null) }
     var wasShowingPlayer by remember { mutableStateOf(false) }
+    var showIntro by remember { mutableStateOf(true) }
+    var showExtendedMiniPlayer by remember { mutableStateOf(false) }
+    var tabRevealOrigin by remember { mutableStateOf<Offset?>(null) }
+    var tabBounds by remember {
+        mutableStateOf(listOf(Rect.Zero, Rect.Zero, Rect.Zero))
+    }
 
     val favoriteTracks by vm.favoriteTracks.collectAsState()
     val recentTracks by vm.recentTracks.collectAsState()
@@ -238,7 +250,9 @@ fun NocturneApp(vm: NocturneViewModel) {
         appContext.getSharedPreferences("nocturne_video_sources", android.content.Context.MODE_PRIVATE)
     }
     var pendingVideoTrackId by remember { mutableStateOf<String?>(null) }
-    var videoMode by remember(playback.mediaId) { mutableStateOf(false) }
+    // Kept across songs: once enabled, video stays enabled for every track
+    // that has a linked video.
+    var videoMode by remember { mutableStateOf(false) }
     var selectedVideoUri by remember(playback.mediaId) {
         mutableStateOf(
             playback.mediaId
@@ -254,6 +268,10 @@ fun NocturneApp(vm: NocturneViewModel) {
                 ?.let { videoPreferences.getLong("video_offset_$it", 0L) }
                 ?: 0L
         )
+    }
+    // Offset found automatically by comparing the spectra of both files.
+    var autoVideoOffsetMs by remember(playback.mediaId, selectedVideoUri) {
+        mutableStateOf(0L)
     }
     val videoPickerLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -283,10 +301,14 @@ fun NocturneApp(vm: NocturneViewModel) {
     }
 
     LaunchedEffect(playback.mediaId, selectedVideoUri) {
-        if (selectedVideoUri != null) {
+        val uri = selectedVideoUri
+        if (uri != null) {
+            val startAt = (
+                vm.currentAudioPositionMs() - selectedVideoOffsetMs - autoVideoOffsetMs
+            ).coerceAtLeast(0L)
             vm.loadVideo(
-                uri = selectedVideoUri!!,
-                startPositionMs = 0L,
+                uri = uri,
+                startPositionMs = startAt,
                 playWhenReady = videoMode && playback.isPlaying
             )
         } else {
@@ -295,46 +317,91 @@ fun NocturneApp(vm: NocturneViewModel) {
     }
 
     LaunchedEffect(
-        videoMode,
-        playback.isPlaying,
+        playback.mediaId,
         selectedVideoUri,
-        selectedVideoOffsetMs
+        videoMode,
+        currentTrack?.uri
     ) {
-        if (selectedVideoUri == null || !videoMode) {
-            vm.pauseVideo()
-        } else if (playback.isPlaying) {
-            vm.resumeVideoSynchronized(selectedVideoOffsetMs)
-        } else {
-            vm.pauseVideo()
+        autoVideoOffsetMs = 0L
+
+        val uri = selectedVideoUri
+        val audioUri = currentTrack?.uri
+        val mediaId = playback.mediaId
+
+        if (videoMode && uri != null && audioUri != null && !mediaId.isNullOrBlank()) {
+            autoVideoOffsetMs = AudioVideoSync.findOffset(
+                context = appContext,
+                audioUri = audioUri,
+                videoUri = uri,
+                cacheKey = "$mediaId|$uri"
+            )
         }
     }
 
     LaunchedEffect(
-    videoMode,
-    selectedVideoUri,
-    selectedVideoOffsetMs,
-    playback.mediaId
+        videoMode,
+        playback.isPlaying,
+        selectedVideoUri,
+        selectedVideoOffsetMs,
+        autoVideoOffsetMs
     ) {
-    if (videoMode && selectedVideoUri != null) {
-        while (true) {
-            val audioPosition = vm.positionMs
+        val offset = selectedVideoOffsetMs + autoVideoOffsetMs
+        if (selectedVideoUri == null || !videoMode) {
+            vm.pauseVideo()
+            vm.resetVideoPlaybackSpeed()
+        } else if (playback.isPlaying) {
+            vm.resumeVideoSynchronized(offset)
+        } else {
+            vm.pauseVideo()
+            vm.resetVideoPlaybackSpeed()
+            vm.seekVideoTo(
+                (vm.currentAudioPositionMs() - offset).coerceAtLeast(0L)
+            )
+        }
+    }
 
-            val targetVideoPosition = (
-                audioPosition - selectedVideoOffsetMs
-            ).coerceAtLeast(0L)
+    LaunchedEffect(
+        videoMode,
+        selectedVideoUri,
+        selectedVideoOffsetMs,
+        autoVideoOffsetMs,
+        playback.mediaId,
+        playback.isPlaying
+    ) {
+        if (!videoMode || selectedVideoUri == null || !playback.isPlaying) {
+            vm.resetVideoPlaybackSpeed()
+            return@LaunchedEffect
+        }
+
+        val offset = selectedVideoOffsetMs + autoVideoOffsetMs
+
+        while (true) {
+            val audioPosition = vm.currentAudioPositionMs()
+            val targetVideoPosition = (audioPosition - offset).coerceAtLeast(0L)
 
             vm.synchronizeVideoTo(
                 targetPositionMs = targetVideoPosition,
                 toleranceMs = 1000L
             )
 
-            kotlinx.coroutines.delay(500L)
+            kotlinx.coroutines.delay(250L)
         }
     }
-}
 
     BackHandler(enabled = vm.canGoBack) {
         vm.goBack()
+    }
+
+    LaunchedEffect(destination) {
+        if (destination !is AppDestination.Tab) {
+            tabRevealOrigin = null
+        }
+    }
+
+    LaunchedEffect(vm.showPlayer) {
+        if (vm.showPlayer) {
+            showExtendedMiniPlayer = false
+        }
     }
 
     LaunchedEffect(
@@ -352,6 +419,7 @@ fun NocturneApp(vm: NocturneViewModel) {
         if (vm.showPlayer) {
             playerDragY = 0f
             coverMorph = null
+            showExtendedMiniPlayer = false
             wasShowingPlayer = true
         } else if (wasShowingPlayer) {
             wasShowingPlayer = false
@@ -404,7 +472,7 @@ fun NocturneApp(vm: NocturneViewModel) {
                             target.depth > initial.depth -> pushForwardTransform()
                             target.depth < initial.depth -> pushBackTransform()
                             initial is AppDestination.Tab && target is AppDestination.Tab ->
-                                lateralTransform(forward = target.index > initial.index)
+                                tabRevealTransform()
                             else -> fadeThroughTransform()
                         }
                     },
@@ -486,7 +554,10 @@ fun NocturneApp(vm: NocturneViewModel) {
                             modifier = Modifier.padding(padding)
                         )
 
-                        is AppDestination.Tab -> when (dest.index) {
+                        is AppDestination.Tab -> CircularRevealContent(
+                            origin = tabRevealOrigin
+                        ) {
+                            when (dest.index) {
                             0 -> HomeScreen(
                                 topTracks = vm.topTracks,
                                 recentTracks = recentTracks,
@@ -566,6 +637,10 @@ fun NocturneApp(vm: NocturneViewModel) {
                                 onMiniPlayerEffectChange = {
                                     vm.updateMiniPlayerEffect(it)
                                 },
+                                miniPlayerPosition = vm.miniPlayerPosition,
+                                onMiniPlayerPositionChange = {
+                                    vm.updateMiniPlayerPosition(it)
+                                },
                                 lyricsAnimationSettings = vm.lyricsAnimationSettings,
                                 onLyricsAnimationSettingsChange = {
                                     vm.updateLyricsAnimationSettings(it)
@@ -591,6 +666,7 @@ fun NocturneApp(vm: NocturneViewModel) {
                                 onDismissBackupMessage = { vm.dismissBackupMessage() },
                                 modifier = Modifier.padding(padding)
                             )
+                            }
                         }
                     }
                 }
@@ -600,6 +676,10 @@ fun NocturneApp(vm: NocturneViewModel) {
                     NavCapsule(
                         selectedTab = vm.selectedTab,
                         onTabClick = { index ->
+                            if (index != vm.selectedTab && destination is AppDestination.Tab) {
+                                tabRevealOrigin = tabBounds.getOrNull(index)?.center
+                            }
+                            showExtendedMiniPlayer = false
                             vm.selectTab(index)
 
                             if (index == 1 && !vm.hasPermission) {
@@ -618,10 +698,35 @@ fun NocturneApp(vm: NocturneViewModel) {
                         onNextTrack = { vm.nextTrack() },
                         onOpenPlayer = { vm.openPlayer() },
                         onCoverBoundsChanged = { targetCoverRect = it },
+                        onOpenExtended = { showExtendedMiniPlayer = true },
+                        expanded = showExtendedMiniPlayer && playback.hasMedia,
+                        onCollapseExtended = { showExtendedMiniPlayer = false },
+                        onSeek = { position -> vm.seekTo(position) },
+                        showMiniPlayerBar = vm.miniPlayerPosition != "FREE_CAPSULE",
+                        freeCapsuleActive = vm.miniPlayerPosition == "FREE_CAPSULE",
+                        onTabBoundsChanged = { index, rect ->
+                            tabBounds = tabBounds.toMutableList().also {
+                                if (index in it.indices) it[index] = rect
+                            }
+                        },
                         modifier = Modifier.align(Alignment.BottomCenter)
                     )
                 }
 
+                if (
+                    vm.miniPlayerPosition == "FREE_CAPSULE" &&
+                    playback.hasMedia &&
+                    !showIntro
+                ) {
+                    FreeCapsule(
+                        playback = playback,
+                        active = !vm.showPlayer,
+                        onOpenPlayer = { vm.openPlayer() },
+                        onTogglePlayPause = { vm.togglePlayPause() },
+                        onNextTrack = { vm.nextTrack() },
+                        onPreviousTrack = { vm.previousTrack() }
+                    )
+                }
 
                 AnimatedVisibility(
                     visible = vm.showPlayer,
@@ -677,7 +782,7 @@ fun NocturneApp(vm: NocturneViewModel) {
                         vm.seekTo(position)
                         if (videoMode && selectedVideoUri != null) {
                             val targetVideoPosition = (
-                                position - selectedVideoOffsetMs
+                                position - selectedVideoOffsetMs - autoVideoOffsetMs
                             ).coerceAtLeast(0L)
                             vm.forceSynchronizeVideoTo(targetVideoPosition)
                         }
@@ -718,7 +823,6 @@ fun NocturneApp(vm: NocturneViewModel) {
                                     .apply()
                             }
                             selectedVideoUri = null
-                            videoMode = false
                         },
                         onRequestLyrics = { vm.loadLyrics() },
                         onRetryLyrics = { vm.retryLyrics() },
@@ -731,6 +835,12 @@ fun NocturneApp(vm: NocturneViewModel) {
                     CoverMorphOverlay(
                         morph = morph,
                         onFinished = { coverMorph = null }
+                    )
+                }
+
+                if (showIntro) {
+                    LaunchIntroOverlay(
+                        onFinished = { showIntro = false }
                     )
                 }
             }

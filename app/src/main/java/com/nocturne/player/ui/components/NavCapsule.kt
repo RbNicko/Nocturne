@@ -139,10 +139,17 @@ fun NavCapsule(
     onNextTrack: () -> Unit,
     onOpenPlayer: () -> Unit,
     onCoverBoundsChanged: (Rect) -> Unit = {},
+    onOpenExtended: () -> Unit = {},
+    expanded: Boolean = false,
+    onCollapseExtended: () -> Unit = {},
+    onSeek: (Long) -> Unit = {},
+    showMiniPlayerBar: Boolean = true,
+    freeCapsuleActive: Boolean = false,
+    onTabBoundsChanged: (Int, Rect) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
 
-    val showBar = playback.hasMedia && selectedTab != 0
+    val showBar = playback.hasMedia && selectedTab != 0 && showMiniPlayerBar
     val openPlayerLabel = stringResource(R.string.nav_open_player)
 
     Box(
@@ -172,15 +179,19 @@ fun NavCapsule(
                 exit = fadeOut() + shrinkVertically()
             ) {
                 Column {
-                MiniPlayerBar(
+                MorphingMiniPlayer(
                     playback = playback,
                     miniPlayerEffect = miniPlayerEffect,
+                    positionMs = positionMs,
+                    expanded = expanded,
+                    onExpand = onOpenExtended,
+                    onCollapse = onCollapseExtended,
+                    onOpenPlayer = onOpenPlayer,
                     onTogglePlayPause = onTogglePlayPause,
                     onPreviousTrack = onPreviousTrack,
                     onNextTrack = onNextTrack,
-                    onClick = onOpenPlayer,
-                    onCoverBoundsChanged = onCoverBoundsChanged,
-                    modifier = Modifier.padding(horizontal = 22.dp)
+                    onSeek = onSeek,
+                    onCoverBoundsChanged = onCoverBoundsChanged
                 )
 
                     Spacer(modifier = Modifier.height(10.dp))
@@ -199,11 +210,14 @@ fun NavCapsule(
                     val selected = selectedTab == index
 
                     val showOrb =
-                        index == 0 && selectedTab == 0 && playback.hasMedia
+                        index == 0 && selectedTab == 0 && playback.hasMedia && !freeCapsuleActive
 
                     Box(
                         modifier = Modifier
                             .size(48.dp)
+                            .onGloballyPositioned { coordinates ->
+                                onTabBoundsChanged(index, coordinates.boundsInRoot())
+                            }
                            .pointerInput(showOrb) {
                                if (showOrb) {
                                    var horizontalDrag = 0f

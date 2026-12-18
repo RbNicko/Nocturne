@@ -12,7 +12,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 
-fun Modifier.liquidGlassSurface(shape: Shape): Modifier =
+fun Modifier.liquidGlassSurface(
+    shape: Shape,
+    alphaBoost: Float = 1f
+): Modifier =
     this
         .shadow(
             elevation = 14.dp,
@@ -24,10 +27,10 @@ fun Modifier.liquidGlassSurface(shape: Shape): Modifier =
         .background(
             brush = Brush.verticalGradient(
                 colors = listOf(
-                    Color.White.copy(alpha = 0.19f),
-                    Color.White.copy(alpha = 0.09f),
-                    Color(0xFF17202D).copy(alpha = 0.70f),
-                    Color(0xFF10131B).copy(alpha = 0.78f)
+                    Color.White.copy(alpha = (0.19f * alphaBoost).coerceAtMost(1f)),
+                    Color.White.copy(alpha = (0.09f * alphaBoost).coerceAtMost(1f)),
+                    Color(0xFF17202D).copy(alpha = (0.70f * alphaBoost).coerceAtMost(1f)),
+                    Color(0xFF10131B).copy(alpha = (0.78f * alphaBoost).coerceAtMost(1f))
                 )
             ),
             shape = shape

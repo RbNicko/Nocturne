@@ -34,3 +34,9 @@ lyrics-debug.txt
 keystore.properties
 *.jks
 *.keystore
+
+# Respaldos locales de desarrollo
+backups/
+NocturneViewModelBackup.kt
+
+**/NocturneViewModelBackup.kt

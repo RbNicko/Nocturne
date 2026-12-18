@@ -1,6 +1,8 @@
 package com.nocturne.player.ui.theme
 
 import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.LinearEasing
@@ -64,3 +66,7 @@ fun lateralTransform(forward: Boolean): ContentTransform {
 fun fadeThroughTransform(): ContentTransform =
     fadeIn(tween(Motion.FADE_IN_MS)) togetherWith
         fadeOut(tween(Motion.FADE_OUT_MS))
+
+// Tab changes use the circular reveal drawn by CircularRevealContent.
+fun tabRevealTransform(): ContentTransform =
+    EnterTransition.None togetherWith ExitTransition.None

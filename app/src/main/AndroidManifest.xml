@@ -18,7 +18,7 @@
         android:icon="@android:drawable/ic_media_play"
         android:label="Nocturne"
         android:supportsRtl="true"
-        android:theme="@android:style/Theme.Material.NoActionBar">
+        android:theme="@style/Theme.Nocturne">
 
         <activity
             android:name=".MainActivity"

@@ -224,6 +224,9 @@ class NocturneViewModel(application: Application) : AndroidViewModel(application
     var miniPlayerEffect by mutableStateOf(settingsStore.getMiniPlayerEffect())
         internal set
 
+    var miniPlayerPosition by mutableStateOf(settingsStore.getMiniPlayerPosition())
+        internal set
+
     var lyricsAnimationSettings by mutableStateOf(
         settingsStore.getLyricsAnimationSettings()
     )

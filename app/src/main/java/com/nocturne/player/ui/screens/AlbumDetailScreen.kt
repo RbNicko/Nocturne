@@ -29,7 +29,11 @@ import com.nocturne.player.data.AudioTrack
 import com.nocturne.player.data.MotionArtworkEntity
 import com.nocturne.player.ui.theme.*
 import com.nocturne.player.ui.components.AlbumArt
+import com.nocturne.player.ui.components.MotionArtworkGif
+import com.nocturne.player.ui.components.MotionArtworkVideo
 import com.nocturne.player.ui.components.StarfieldBackground
+import androidx.compose.runtime.key
+import java.io.File
 import com.nocturne.player.ui.components.SongItem
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.graphics.Color
@@ -61,6 +65,16 @@ fun AlbumDetailScreen(
 ) {
     val context = LocalContext.current
     val artworkUri = album.tracks.firstOrNull()?.uri
+
+    val albumMotionArtwork = remember(motionArtworkItems) {
+        val candidate = motionArtworkItems.firstOrNull { it.isPrimary }
+            ?: motionArtworkItems.firstOrNull()
+
+        candidate?.takeIf { artwork ->
+            (artwork.format == "GIF" || artwork.format == "VIDEO") &&
+                File(artwork.filePath).let { it.exists() && it.length() > 0L }
+        }
+    }
 
     var showTextColorMenu by remember { mutableStateOf(false) }
     var useDarkAlbumText by remember { mutableStateOf(false) }
@@ -106,6 +120,22 @@ fun AlbumDetailScreen(
                     fullQuality = true
                 )
 
+                albumMotionArtwork?.let { artwork ->
+                    key(artwork.id) {
+                        when (artwork.format) {
+                            "GIF" -> MotionArtworkGif(
+                                filePath = artwork.filePath,
+                                modifier = Modifier.fillMaxSize()
+                            )
+
+                            "VIDEO" -> MotionArtworkVideo(
+                                filePath = artwork.filePath,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                    }
+                }
+
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -113,12 +143,12 @@ fun AlbumDetailScreen(
                         .background(
                             Brush.verticalGradient(
                                 colorStops = arrayOf(
-                                    0.0f to SurfaceDark.copy(alpha = 0.0f),
-                                    0.40f to SurfaceDark.copy(alpha = 0.05f),
-                                    0.60f to Background.copy(alpha = 0.18f),
-                                    0.75f to Background.copy(alpha = 0.48f),
-                                    0.90f to Background.copy(alpha = 0.82f),
-                                    1.0f to Background
+                                    0.0f to Color(0xFF111111).copy(alpha = 0.0f),
+                                    0.40f to Color(0xFF111111).copy(alpha = 0.05f),
+                                    0.60f to Color.Black.copy(alpha = 0.18f),
+                                    0.75f to Color.Black.copy(alpha = 0.48f),
+                                    0.90f to Color.Black.copy(alpha = 0.82f),
+                                    1.0f to Color.Black
                                 )
                             )
                         )

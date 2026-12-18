@@ -69,12 +69,13 @@ private enum class SettingsMenu(
 
 private data class SettingsPage(
     val menu: SettingsMenu?,
-    val lyrics: Boolean
+    val lyrics: Boolean,
+    val miniPlayer: Boolean
 ) {
     val depth: Int
         get() = when {
             menu == null -> 0
-            lyrics -> 2
+            lyrics || miniPlayer -> 2
             else -> 1
         }
 }
@@ -89,6 +90,8 @@ fun SettingsScreen(
     onMiniLyricsPreviewChange: (Boolean) -> Unit,
     miniPlayerEffect: String,
     onMiniPlayerEffectChange: (String) -> Unit,
+    miniPlayerPosition: String,
+    onMiniPlayerPositionChange: (String) -> Unit,
     lyricsAnimationSettings: LyricsAnimationSettings,
     onLyricsAnimationSettingsChange: (LyricsAnimationSettings) -> Unit,
     accentColorArgb: Int,
@@ -113,10 +116,13 @@ fun SettingsScreen(
     var showAccentColorDialog by remember { mutableStateOf(false) }
     var showThemeDialog by remember { mutableStateOf(false) }
     var showMiniPlayerEffectDialog by remember { mutableStateOf(false) }
+    var showMiniPlayerPositionDialog by remember { mutableStateOf(false) }
+    var showMiniPlayerMenu by remember { mutableStateOf(false) }
 
     val page = SettingsPage(
         menu = selectedMenu,
-        lyrics = showLyricsMenu && selectedMenu == SettingsMenu.PLAYBACK
+        lyrics = showLyricsMenu && selectedMenu == SettingsMenu.PLAYBACK,
+        miniPlayer = showMiniPlayerMenu && selectedMenu == SettingsMenu.APPEARANCE
     )
 
     val exportBackupLauncher = rememberLauncherForActivityResult(
@@ -134,6 +140,8 @@ fun SettingsScreen(
     BackHandler(enabled = selectedMenu != null) {
         if (showLyricsMenu) {
             showLyricsMenu = false
+        } else if (showMiniPlayerMenu) {
+            showMiniPlayerMenu = false
         } else {
             selectedMenu = null
         }
@@ -186,6 +194,7 @@ fun SettingsScreen(
                         subtitle = stringResource(menu.subtitleRes),
                         onClick = {
                             showLyricsMenu = false
+                            showMiniPlayerMenu = false
                             selectedMenu = menu
                         }
                     )
@@ -203,6 +212,8 @@ fun SettingsScreen(
                         onClick = {
                             if (showLyricsMenu) {
                                 showLyricsMenu = false
+                            } else if (showMiniPlayerMenu) {
+                                showMiniPlayerMenu = false
                             } else {
                                 selectedMenu = null
                             }
@@ -210,7 +221,7 @@ fun SettingsScreen(
                     ) {
                         Icon(
                             imageVector = skinIcon(Icons.AutoMirrored.Filled.ArrowBack),
-                            contentDescription = if (current.lyrics) {
+                            contentDescription = if (current.lyrics || current.miniPlayer) {
                                 stringResource(R.string.action_back)
                             } else {
                                 stringResource(R.string.settings_back)
@@ -222,6 +233,8 @@ fun SettingsScreen(
                     Text(
                         text = if (current.lyrics) {
                             stringResource(R.string.settings_lyrics_menu_title)
+                        } else if (current.miniPlayer) {
+                            stringResource(R.string.settings_miniplayer_menu_title)
                         } else {
                             stringResource(current.menu.titleRes)
                         },
@@ -407,6 +420,7 @@ fun SettingsScreen(
 
             SettingsMenu.APPEARANCE -> {
                 Column {
+                    if (!current.miniPlayer) {
                     SettingsItem(
                         icon = skinIcon(Icons.Filled.Palette),
                         title = stringResource(R.string.settings_theme_title),
@@ -434,6 +448,13 @@ fun SettingsScreen(
 
                     SettingsItem(
                         icon = skinIcon(Icons.Filled.Palette),
+                        title = stringResource(R.string.settings_miniplayer_menu_title),
+                        subtitle = stringResource(R.string.settings_miniplayer_menu_subtitle),
+                        onClick = { showMiniPlayerMenu = true }
+                    )
+                    } else {
+                    SettingsItem(
+                        icon = skinIcon(Icons.Filled.Palette),
                         title = stringResource(R.string.settings_miniplayer_effects_title),
                         subtitle = stringResource(
                             R.string.settings_miniplayer_effects_current,
@@ -441,6 +462,19 @@ fun SettingsScreen(
                         ),
                         onClick = { showMiniPlayerEffectDialog = true }
                     )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    SettingsItem(
+                        icon = skinIcon(Icons.Filled.Palette),
+                        title = stringResource(R.string.settings_miniplayer_position_title),
+                        subtitle = stringResource(
+                            R.string.settings_miniplayer_position_current,
+                            miniPlayerPositionLabel(miniPlayerPosition)
+                        ),
+                        onClick = { showMiniPlayerPositionDialog = true }
+                    )
+                    }
                 }
             }
 
@@ -507,6 +541,14 @@ fun SettingsScreen(
             selectedEffect = miniPlayerEffect,
             onSelect = onMiniPlayerEffectChange,
             onDismiss = { showMiniPlayerEffectDialog = false }
+        )
+    }
+
+    if (showMiniPlayerPositionDialog) {
+        MiniPlayerPositionDialog(
+            selectedPosition = miniPlayerPosition,
+            onSelect = onMiniPlayerPositionChange,
+            onDismiss = { showMiniPlayerPositionDialog = false }
         )
     }
 
@@ -672,6 +714,71 @@ private fun miniPlayerEffectLabel(effect: String): String =
         "PARTICLE_WAVE" -> stringResource(R.string.effect_particle_wave)
         "RAIN" -> stringResource(R.string.effect_rain)
         else -> stringResource(R.string.effect_none)
+    }
+
+@Composable
+private fun MiniPlayerPositionDialog(
+    selectedPosition: String,
+    onSelect: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val positions = listOf(
+        "DEFAULT" to stringResource(R.string.miniplayer_position_default),
+        "FREE_CAPSULE" to stringResource(R.string.miniplayer_position_free_capsule)
+    )
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = skinShape(28.dp),
+        title = {
+            Text(stringResource(R.string.settings_miniplayer_position_title))
+        },
+        text = {
+            Column {
+                positions.forEach { (value, label) ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(skinShape(12.dp))
+                            .selectable(
+                                selected = selectedPosition == value,
+                                role = Role.RadioButton,
+                                onClick = {
+                                    onSelect(value)
+                                    onDismiss()
+                                }
+                            )
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(
+                            selected = selectedPosition == value,
+                            onClick = null
+                        )
+
+                        Text(
+                            text = label,
+                            color = TextPrimary,
+                            modifier = Modifier.padding(start = 8.dp)
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_close))
+            }
+        },
+        containerColor = SurfaceDark
+    )
+}
+
+@Composable
+private fun miniPlayerPositionLabel(position: String): String =
+    when (position) {
+        "FREE_CAPSULE" -> stringResource(R.string.miniplayer_position_free_capsule)
+        else -> stringResource(R.string.miniplayer_position_default)
     }
 
 @Composable

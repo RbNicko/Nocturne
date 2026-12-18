@@ -123,6 +123,7 @@ object BackupManager {
             .put("onlineLyrics", settingsStore.isOnlineLyricsEnabled())
             .put("miniLyricsPreview", settingsStore.isMiniLyricsPreviewEnabled())
             .put("miniPlayerEffect", settingsStore.getMiniPlayerEffect())
+            .put("miniPlayerPosition", settingsStore.getMiniPlayerPosition())
             .put("appSkin", settingsStore.getAppSkin())
             .put("accentColor", settingsStore.getAccentColorArgb())
             .put("secondaryAccentColor", settingsStore.getSecondaryAccentColorArgb())
@@ -233,6 +234,12 @@ object BackupManager {
         if (json.has("miniPlayerEffect")) {
             settingsStore.setMiniPlayerEffect(
                 json.optString("miniPlayerEffect", settingsStore.getMiniPlayerEffect())
+            )
+        }
+
+        if (json.has("miniPlayerPosition")) {
+            settingsStore.setMiniPlayerPosition(
+                json.optString("miniPlayerPosition", settingsStore.getMiniPlayerPosition())
             )
         }
 

@@ -29,6 +29,11 @@ fun NocturneViewModel.updateMiniPlayerEffect(effect: String) {
     miniPlayerEffect = effect
 }
 
+fun NocturneViewModel.updateMiniPlayerPosition(position: String) {
+    settingsStore.setMiniPlayerPosition(position)
+    miniPlayerPosition = position
+}
+
 fun NocturneViewModel.updateLyricsAnimationSettings(settings: LyricsAnimationSettings) {
     settingsStore.updateLyricsAnimationSettings(settings)
     lyricsAnimationSettings = settings

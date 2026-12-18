@@ -54,6 +54,33 @@ class SettingsStore(context: Context) {
         prefs.edit().putString(KEY_MINI_PLAYER_EFFECT, effect).apply()
     }
 
+    fun getMiniPlayerPosition(): String =
+        prefs.getString(KEY_MINI_PLAYER_POSITION, "DEFAULT") ?: "DEFAULT"
+
+    fun setMiniPlayerPosition(position: String) {
+        prefs.edit().putString(KEY_MINI_PLAYER_POSITION, position).apply()
+    }
+
+    fun hasFreeCapsulePosition(): Boolean =
+        prefs.contains(KEY_FREE_CAPSULE_X)
+
+    fun getFreeCapsuleX(): Float =
+        prefs.getFloat(KEY_FREE_CAPSULE_X, 0f)
+
+    fun getFreeCapsuleY(): Float =
+        prefs.getFloat(KEY_FREE_CAPSULE_Y, 0f)
+
+    fun getFreeCapsuleSide(): String =
+        prefs.getString(KEY_FREE_CAPSULE_SIDE, "LEFT") ?: "LEFT"
+
+    fun saveFreeCapsulePosition(xFraction: Float, yFraction: Float, side: String) {
+        prefs.edit()
+            .putFloat(KEY_FREE_CAPSULE_X, xFraction)
+            .putFloat(KEY_FREE_CAPSULE_Y, yFraction)
+            .putString(KEY_FREE_CAPSULE_SIDE, side)
+            .apply()
+    }
+
     fun getAppSkin(): String =
         prefs.getString(KEY_APP_SKIN, APP_SKIN_DEFAULT) ?: APP_SKIN_DEFAULT
 
@@ -202,6 +229,10 @@ class SettingsStore(context: Context) {
         const val KEY_LINE_SCALE = "lyrics_line_scale"
         const val KEY_WORD_GLOW = "lyrics_word_glow"
         const val KEY_MINI_PLAYER_EFFECT = "mini_player_effect"
+        const val KEY_MINI_PLAYER_POSITION = "mini_player_position"
+        const val KEY_FREE_CAPSULE_X = "free_capsule_x"
+        const val KEY_FREE_CAPSULE_Y = "free_capsule_y"
+        const val KEY_FREE_CAPSULE_SIDE = "free_capsule_side"
         const val KEY_LAST_TRACK_ID = "last_track_id"
         const val KEY_LAST_POSITION_MS = "last_position_ms"
         const val KEY_LAST_DURATION_MS = "last_duration_ms"

@@ -22,6 +22,9 @@ fun NocturneViewModel.pauseVideo() {
     videoPlaybackController.pause()
 }
 
+fun NocturneViewModel.currentAudioPositionMs(): Long =
+    playbackController.currentPosition()
+
 fun NocturneViewModel.resumeVideoSynchronized(offsetMs: Long) {
     val targetVideoPosition = (
         playbackController.currentPosition() - offsetMs

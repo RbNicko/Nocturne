@@ -144,10 +144,22 @@ fun LyricsOverlay(
 
         is LyricsUiState.Found -> {
             val lyrics = state.lyrics
+            val lyricsEndMs = remember(lyrics) { resolveLyricsEndMs(lyrics) }
+            val currentPositionForEnd by remember(lyrics) {
+                derivedStateOf { positionMs() }
+            }
+            val lyricsFinished = lyricsEndMs != null &&
+                currentPositionForEnd > lyricsEndMs
+            val lyricsAlpha by animateFloatAsState(
+                targetValue = if (lyricsFinished) 0f else 1f,
+                animationSpec = tween(durationMillis = 1500),
+                label = "lyricsEndFade"
+            )
 
             Box(
                 modifier = modifier
                     .fillMaxSize()
+                    .graphicsLayer { alpha = lyricsAlpha }
                     .background(Color.Black.copy(alpha = 0.55f))
             ) {
                 if (lyrics.isSynced) {
@@ -178,6 +190,29 @@ fun LyricsOverlay(
     }
 }
 
+
+private const val LAST_LINE_FALLBACK_MS = 5000L
+
+private fun resolveLyricsEndMs(lyrics: Lyrics): Long? {
+    if (!lyrics.isSynced) return null
+
+    val ordered = lyrics.synced.sortedBy { it.timeMs }
+    var lastEnd = 0L
+
+    ordered.forEachIndexed { index, line ->
+        val nextStart = ordered.getOrNull(index + 1)?.timeMs
+        val segmentEnd = line.segments.mapNotNull { it.endMs }.maxOrNull()
+        val fallbackStart = line.segments.maxOfOrNull { it.startMs } ?: line.timeMs
+        val end = line.endTimeMs
+            ?: segmentEnd
+            ?: nextStart
+            ?: (fallbackStart + LAST_LINE_FALLBACK_MS)
+
+        if (end > lastEnd) lastEnd = end
+    }
+
+    return lastEnd
+}
 
 private fun lyricVoiceKey(voiceId: String?): String =
     when (voiceId?.lowercase()) {

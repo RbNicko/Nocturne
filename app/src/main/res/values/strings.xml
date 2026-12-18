@@ -140,8 +140,14 @@
     <string name="settings_color_palette_title">Paleta de colores</string>
     <string name="settings_color_palette_subtitle">Cambia el color principal de la aplicación</string>
     <string name="settings_color_palette_cover_subtitle">Colores tomados de la portada de la canción actual</string>
+    <string name="settings_miniplayer_menu_title">Miniplayer</string>
+    <string name="settings_miniplayer_menu_subtitle">Efectos y posición del miniplayer</string>
     <string name="settings_miniplayer_effects_title">Miniplayer Efects</string>
     <string name="settings_miniplayer_effects_current">Efecto actual: %1$s</string>
+    <string name="settings_miniplayer_position_title">Miniplayer Position</string>
+    <string name="settings_miniplayer_position_current">Posición actual: %1$s</string>
+    <string name="miniplayer_position_default">Predeterminada</string>
+    <string name="miniplayer_position_free_capsule">Free Capsule</string>
     <string name="effect_none">Ninguno</string>
     <string name="effect_wave">Wave</string>
     <string name="effect_glow_wave">Glow Wave</string>
@@ -282,6 +288,9 @@
     <string name="video_offset_reset">Reiniciar</string>
     <string name="video_offset_apply">Aplicar</string>
     <string name="video_play_error">No se pudo reproducir el vídeo.</string>
+    <string name="player_video_empty_title">Selecciona un video para reproducir</string>
+    <string name="player_video_empty_message">Esta canción no tiene un videoclip vinculado.</string>
+    <string name="player_video_empty_action">Elegir video</string>
 
     <!-- Motion Artwork -->
     <string name="motion_import_result">Se importaron %1$d archivos y %2$d no pudieron importarse.</string>
